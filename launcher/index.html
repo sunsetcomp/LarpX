@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="vice">
+<html lang="en" data-theme="vice" data-design="larpx">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,18 +8,18 @@
 <body>
   <div id="app"></div>
   <div id="splash">
-    <div class="splash-aurora"><i></i><i></i><i></i></div>
+    <div class="splash-dust" aria-hidden="true"></div>
+    <div class="splash-glow" aria-hidden="true"></div>
     <div class="splash-box">
-      <div class="splash-logo">
-        <div class="splash-ring"></div>
-        <img src="/media/avatar.png" alt="LarpX" />
+      <img class="splash-logo" src="/media/logo-larpx.svg" alt="LarpX" />
+      <div class="splash-ver" id="splashVer">v4.2.0</div>
+      <div class="splash-track"><span id="splashProgress"></span></div>
+      <div class="splash-row">
+        <div class="splash-status" id="splashStatus">Загрузка…</div>
+        <div class="splash-pct" id="splashPct">0%</div>
       </div>
-      <div class="splash-brand">LARPX <span>NEXT</span></div>
-      <div class="splash-ver" id="splashVer">v3.7.0</div>
-      <div class="splash-bar"><span id="splashProgress"></span></div>
-      <div class="splash-status" id="splashStatus">Loading LarpX Next…</div>
-      <div class="splash-dots"><i></i><i></i><i></i></div>
     </div>
+    <div class="splash-foot">LARPX NEXT <span>·</span> GTA VI LAUNCHER</div>
   </div>
   <script type="module" src="/src/main.ts"></script>
 </body>

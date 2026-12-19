@@ -4,17 +4,18 @@ import "./overlay.css";
 type Any = Record<string, any>;
 
 const theme = (() => { try { return localStorage.getItem("larpx.theme") || "vice"; } catch { return "vice"; } })();
-let lang = (() => { try { return localStorage.getItem("larpx.lang") || "en"; } catch { return "en"; } })();
+let lang = (() => { try { return localStorage.getItem("larpx.lang") || "ru"; } catch { return "ru"; } })();
 document.documentElement.dataset.theme = theme;
 document.documentElement.lang = lang;
+
 function applyPalette() {
   try {
     const p = JSON.parse(localStorage.getItem("larpx.palette") || "{}");
     const r = document.documentElement.style;
     const rgba = (hex: string, a: number) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return `rgba(255,122,26,${a})`; const n = parseInt(m[1], 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
     if (theme === "custom" && p && p.accent) {
-      r.setProperty("--accent", p.accent); r.setProperty("--accent-soft", rgba(p.accent, 0.25));
-      if (p.accent2) { r.setProperty("--accent2", p.accent2); r.setProperty("--accent2-soft", rgba(p.accent2, 0.25)); }
+      r.setProperty("--accent", p.accent); r.setProperty("--accent-soft", rgba(p.accent, 0.2));
+      if (p.accent2) { r.setProperty("--accent2", p.accent2); r.setProperty("--accent2-soft", rgba(p.accent2, 0.2)); }
     } else {
       ["--accent", "--accent2", "--accent-soft", "--accent2-soft"].forEach((k) => r.removeProperty(k));
     }
@@ -22,107 +23,161 @@ function applyPalette() {
 }
 applyPalette();
 
-const TXT: Record<string, { game: string; online: string }> = {
-  ru: { game: "В ИГРЕ", online: "ОНЛАЙН" },
-  en: { game: "IN GAME", online: "ONLINE" },
-  de: { game: "IM SPIEL", online: "ONLINE" },
-  es: { game: "EN JUEGO", online: "EN LÍNEA" },
+const TXT: Record<string, Record<string, string>> = {
+  ru: {
+    live: "В ИГРЕ", idle: "ЛАУНЧЕР", gpuLoad: "ЗАГРУЗКА GPU", gpu: "GPU", cpu: "CPU", vram: "VRAM", ram: "RAM", temp: "Температура",
+    gpuLimit: "GPU — узкое место", gpuHint: "Снизьте режим апскейлера или масштаб отрисовки",
+    cpuLimit: "CPU — узкое место", cpuHint: "Закройте фоновые приложения",
+    balanced: "Нагрузка сбалансирована", balancedHint: "Есть запас производительности",
+    noGpu: "Нет данных GPU", noGpuHint: "Проверьте драйвер NVIDIA",
+    avg: "Среднее", peak: "Пик", low: "Минимум", noData: "—", ready: "ГОТОВ",
+  },
+  en: {
+    live: "IN GAME", idle: "LAUNCHER", gpuLoad: "GPU LOAD", gpu: "GPU", cpu: "CPU", vram: "VRAM", ram: "RAM", temp: "Temperature",
+    gpuLimit: "GPU is the limit", gpuHint: "Lower the upscaling mode or render scale",
+    cpuLimit: "CPU is the limit", cpuHint: "Close background applications",
+    balanced: "Load is balanced", balancedHint: "Headroom available",
+    noGpu: "No GPU data", noGpuHint: "Check the NVIDIA driver",
+    avg: "Average", peak: "Peak", low: "Lowest", noData: "—", ready: "READY",
+  },
+  de: {
+    live: "IM SPIEL", idle: "LAUNCHER", gpuLoad: "GPU-LAST", gpu: "GPU", cpu: "CPU", vram: "VRAM", ram: "RAM", temp: "Temperatur",
+    gpuLimit: "GPU ist der Flaschenhals", gpuHint: "Upscaler-Modus oder Render-Skalierung senken",
+    cpuLimit: "CPU ist der Flaschenhals", cpuHint: "Hintergrund-Apps schließen",
+    balanced: "Last ist ausgewogen", balancedHint: "Leistungsreserve vorhanden",
+    noGpu: "Keine GPU-Daten", noGpuHint: "NVIDIA-Treiber prüfen",
+    avg: "Schnitt", peak: "Spitze", low: "Minimum", noData: "—", ready: "BEREIT",
+  },
+  es: {
+    live: "EN JUEGO", idle: "LAUNCHER", gpuLoad: "CARGA GPU", gpu: "GPU", cpu: "CPU", vram: "VRAM", ram: "RAM", temp: "Temperatura",
+    gpuLimit: "La GPU es el límite", gpuHint: "Baja el modo de escalado o la escala de render",
+    cpuLimit: "La CPU es el límite", cpuHint: "Cierra aplicaciones en segundo plano",
+    balanced: "Carga equilibrada", balancedHint: "Hay margen de rendimiento",
+    noGpu: "Sin datos de GPU", noGpuHint: "Revisa el controlador NVIDIA",
+    avg: "Media", peak: "Pico", low: "Mínimo", noData: "—", ready: "LISTO",
+  },
 };
 const tx = () => TXT[lang] || TXT.en;
 
 const root = document.getElementById("ov")!;
 root.innerHTML = `
-<div class="ov-card">
-  <div class="ov-head">
+<div class="ov-panel">
+  <header class="ov-top">
     <div class="ov-brand">
-      <span class="ov-logo">L</span>
-      <span class="ov-name">LARPX</span>
-      <span class="ov-tag">NEXT</span>
+      <img class="ov-logo" src="/media/avatar.png" alt="LarpX" />
+      <span class="ov-name">LarpX</span>
+      <span class="ov-sub">NEXT</span>
     </div>
-    <div class="ov-right">
-      <div class="ov-state" id="ovState" data-on="0"><span class="ov-dot"></span><span id="ovStateTxt">${tx().online}</span></div>
-      <div class="ov-timer" id="ovTimer">00:00:00</div>
+    <div class="ov-state" id="ovState" data-on="0">
+      <span class="ov-dot"></span><span id="ovStateTxt">${tx().idle}</span>
+      <span class="ov-sep">·</span>
+      <span class="ov-timer" id="ovTimer">00:00</span>
     </div>
-  </div>
-  <div class="ov-grid">
-    <div class="ov-cell">
-      <div class="ov-k">GPU</div>
-      <div class="ov-v"><b id="gUtil">—</b><i>%</i></div>
-      <div class="ov-bar"><span id="bUtil"></span></div>
+  </header>
+
+  <section class="ov-hero">
+    <div class="ov-big">
+      <span class="ov-big-num" id="gUtil">—</span><span class="ov-big-unit">%</span>
     </div>
-    <div class="ov-cell">
-      <div class="ov-k">TEMP</div>
-      <div class="ov-v"><b id="gTemp">—</b><i>°C</i></div>
-      <div class="ov-bar"><span id="bTemp" class="temp"></span></div>
+    <div class="ov-verdict">
+      <div class="ov-k">${tx().gpuLoad}</div>
+      <div class="ov-verdict-title" id="ovVerdict">${tx().noGpu}</div>
+      <div class="ov-verdict-hint" id="ovVerdictHint">${tx().noGpuHint}</div>
     </div>
-    <div class="ov-cell">
-      <div class="ov-k">VRAM</div>
-      <div class="ov-v"><b id="gVram">—</b><i id="gVramTot">GB</i></div>
-      <div class="ov-bar"><span id="bVram" class="vram"></span></div>
+  </section>
+
+  <section class="ov-chart">
+    <svg viewBox="0 0 320 82" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ovFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--accent)" stop-opacity=".34" />
+          <stop offset="1" stop-color="var(--accent)" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <line x1="0" y1="20" x2="320" y2="20" class="ov-grid-line" />
+      <line x1="0" y1="41" x2="320" y2="41" class="ov-grid-line" />
+      <line x1="0" y1="62" x2="320" y2="62" class="ov-grid-line" />
+      <polygon id="ovFillPath" points="" fill="url(#ovFill)" />
+      <polyline id="ovLine" points="" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
+    </svg>
+    <div class="ov-chart-stats">
+      <div><span>${tx().avg}</span><b id="ovAvg">—</b></div>
+      <div><span>${tx().peak}</span><b id="ovPeak">—</b></div>
+      <div><span>${tx().low}</span><b id="ovLow">—</b></div>
     </div>
-    <div class="ov-cell">
-      <div class="ov-k">CPU</div>
-      <div class="ov-v"><b id="gCpu">—</b><i>%</i></div>
-      <div class="ov-bar"><span id="bCpu" class="cpu"></span></div>
+  </section>
+
+  <section class="ov-rows">
+    <div class="ov-row">
+      <span class="ov-row-k">${tx().gpu}</span>
+      <div class="ov-track"><i id="bUtil"></i></div>
+      <b id="rGpu">—</b>
     </div>
-    <div class="ov-cell">
-      <div class="ov-k">RAM</div>
-      <div class="ov-v"><b id="gRam">—</b><i>GB</i></div>
-      <div class="ov-bar"><span id="bRam" class="ram"></span></div>
+    <div class="ov-row">
+      <span class="ov-row-k">${tx().cpu}</span>
+      <div class="ov-track"><i id="bCpu" class="cool"></i></div>
+      <b id="rCpu">—</b>
     </div>
-  </div>
-  <div class="ov-foot">
-    <div class="ov-spark">
-      <svg viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="var(--accent)" stop-opacity=".5" />
-            <stop offset="1" stop-color="var(--accent)" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon id="sparkFill" points="" fill="url(#sg)" />
-        <polyline id="sparkLine" points="" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-      </svg>
-      <span class="ov-spark-lbl">GPU UTIL</span>
+    <div class="ov-row">
+      <span class="ov-row-k">${tx().vram}</span>
+      <div class="ov-track"><i id="bVram" class="vram"></i></div>
+      <b id="rVram">—</b>
     </div>
-  </div>
+    <div class="ov-row">
+      <span class="ov-row-k">${tx().ram}</span>
+      <div class="ov-track"><i id="bRam" class="cool"></i></div>
+      <b id="rRam">—</b>
+    </div>
+    <div class="ov-row">
+      <span class="ov-row-k">${tx().temp}</span>
+      <div class="ov-track"><i id="bTemp" class="temp"></i></div>
+      <b id="rTemp">—</b>
+    </div>
+  </section>
+
+  <footer class="ov-foot">
+    <span class="ov-gpu-name" id="ovGpuName">GPU</span>
+    <span class="ov-foot-right" id="ovPower"></span>
+  </footer>
 </div>`;
 
 const el = (id: string) => document.getElementById(id);
-function bar(id: string, pct: number) {
+function setText(id: string, text: string) { const e = el(id); if (e) e.textContent = text; }
+function setBar(id: string, pct: number) {
   const e = el(id);
-  if (e) e.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  if (!e) return;
+  const v = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
+  e.style.width = `${v}%`;
 }
 function num(v: any, digits = 0): string {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) return "—";
-  return digits > 0 ? n.toFixed(digits).replace(/\.0+$/, "") : String(Math.round(n));
+  return digits > 0 ? n.toFixed(digits) : String(Math.round(n));
 }
 
 const hist: number[] = [];
-function drawSpark() {
-  const line = el("sparkLine");
-  const fill = el("sparkFill");
+function drawGraph() {
+  const line = el("ovLine");
+  const fill = el("ovFillPath");
   if (!line || !fill) return;
-  const W = 400;
-  const H = 26;
-  const pts = hist.map((v, i) => {
-    const x = hist.length > 1 ? (i / (hist.length - 1)) * W : W;
-    const y = H - 2 - (Math.max(0, Math.min(100, v)) / 100) * (H - 5);
+  const W = 320, H = 82, top = 6, bottom = 76;
+  const data = hist.length ? hist : [];
+  if (data.length === 0) { line.setAttribute("points", ""); fill.setAttribute("points", ""); return; }
+  const pts = data.map((v, i) => {
+    const x = data.length > 1 ? (i / (data.length - 1)) * W : W;
+    const y = bottom - (Math.max(0, Math.min(100, v)) / 100) * (bottom - top);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   line.setAttribute("points", pts.join(" "));
-  fill.setAttribute("points", pts.length > 1 ? `0,${H} ${pts.join(" ")} ${W},${H}` : "");
+  fill.setAttribute("points", pts.length > 1 ? `0,${bottom} ${pts.join(" ")} ${W},${bottom}` : "");
 }
 
 let gameStart: number | null = null;
 function fmtTime(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(h)}:${p(m)}:${p(sec)}`;
+  return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
 }
 
 async function tickGame() {
@@ -133,60 +188,98 @@ async function tickGame() {
     if (!on) gameStart = null;
     const st = el("ovState");
     if (st) st.dataset.on = on ? "1" : "0";
-    const txt = el("ovStateTxt");
-    if (txt) txt.textContent = on ? tx().game : tx().online;
+    setText("ovStateTxt", on ? tx().live : tx().idle);
   } catch { /* ignore */ }
-  const tm = el("ovTimer");
-  if (tm) tm.textContent = gameStart ? fmtTime(Date.now() - gameStart) : "00:00:00";
+  setText("ovTimer", gameStart ? fmtTime(Date.now() - gameStart) : tx().ready);
+}
+
+let utValue = -1;
+let cpuValue = -1;
+
+function updateVerdict(util: number, cpu: number) {
+  const title = el("ovVerdict");
+  const hint = el("ovVerdictHint");
+  const panel = root.querySelector(".ov-panel");
+  if (!title || !hint || !panel) return;
+  panel.classList.remove("limit-gpu", "limit-cpu", "balanced");
+  if (!Number.isFinite(util) || util < 0) {
+    title.textContent = tx().noGpu;
+    hint.textContent = tx().noGpuHint;
+    return;
+  }
+  if (util >= 88 && (!Number.isFinite(cpu) || util >= cpu)) {
+    panel.classList.add("limit-gpu");
+    title.textContent = tx().gpuLimit;
+    hint.textContent = tx().gpuHint;
+  } else if (Number.isFinite(cpu) && cpu >= 80 && cpu > util + 8) {
+    panel.classList.add("limit-cpu");
+    title.textContent = tx().cpuLimit;
+    hint.textContent = tx().cpuHint;
+  } else {
+    panel.classList.add("balanced");
+    title.textContent = tx().balanced;
+    hint.textContent = tx().balancedHint;
+  }
 }
 
 async function tickSys() {
-  let util = 0;
   try {
     const info: Any = await invoke("system_info");
     const g: Any = info?.gpu || {};
     const gpuOk = !!g.ok;
-    const u = Number(g.util);
-    const t = Number(g.temp);
-    const utilVal = gpuOk && Number.isFinite(u) && u >= 0 ? u : NaN;
-    const tempVal = gpuOk && Number.isFinite(t) && t >= 0 ? t : NaN;
+    const u = gpuOk ? Number(g.util) : NaN;
+    const util = Number.isFinite(u) && u >= 0 ? u : -1;
+    const t = gpuOk ? Number(g.temp) : NaN;
+    const temp = Number.isFinite(t) && t >= 0 ? t : -1;
+    const cpuRaw = Number(info?.cpu_pct);
+    const cpu = Number.isFinite(cpuRaw) && cpuRaw >= 0 ? cpuRaw : -1;
+    utValue = util;
+    cpuValue = cpu;
 
-    const uEl = el("gUtil"); if (uEl) uEl.textContent = Number.isFinite(utilVal) ? num(utilVal) : "—";
-    bar("bUtil", Number.isFinite(utilVal) ? utilVal : 0);
+    setText("gUtil", util >= 0 ? num(util) : "—");
+    setBar("bUtil", util >= 0 ? util : 0);
+    setText("rGpu", util >= 0 ? `${num(util)}%` : "—");
 
-    const tEl = el("gTemp"); if (tEl) tEl.textContent = Number.isFinite(tempVal) ? num(tempVal) : "—";
+    setText("rCpu", cpu >= 0 ? `${num(cpu)}%` : "—");
+    setBar("bCpu", cpu >= 0 ? cpu : 0);
+
+    const vUsed = Number(g.vram_used_gb) || 0;
+    const vTot = Number(g.vram_gb) || 0;
+    setText("rVram", gpuOk && vTot > 0 ? `${vUsed.toFixed(1)} / ${vTot.toFixed(0)} GB` : "—");
+    setBar("bVram", vTot > 0 ? (vUsed / vTot) * 100 : 0);
+
+    const rUsed = Number(info?.ram_used_gb) || 0;
+    const rTot = Number(info?.ram_total_gb) || 0;
+    setText("rRam", rTot > 0 ? `${rUsed.toFixed(1)} / ${rTot.toFixed(0)} GB` : "—");
+    setBar("bRam", rTot > 0 ? (rUsed / rTot) * 100 : 0);
+
+    setText("rTemp", temp >= 0 ? `${num(temp)} °C` : "—");
+    setBar("bTemp", temp >= 0 ? temp : 0);
     const tb = el("bTemp");
-    if (tb) {
-      tb.style.width = Number.isFinite(tempVal) ? `${Math.max(0, Math.min(100, (tempVal / 100) * 100))}%` : "0%";
-      tb.classList.toggle("hot", Number.isFinite(tempVal) && tempVal >= 80);
-      tb.classList.toggle("mid", Number.isFinite(tempVal) && tempVal >= 65 && tempVal < 80);
-    }
+    if (tb) { tb.classList.toggle("hot", temp >= 80); tb.classList.toggle("mid", temp >= 65 && temp < 80); }
 
-    const vramUsed = Number(g.vram_used_gb) || 0;
-    const vramTot = Number(g.vram_gb) || 0;
-    const vEl = el("gVram");
-    if (vEl) vEl.textContent = gpuOk && vramTot > 0 ? vramUsed.toFixed(1) : "—";
-    const vTot = el("gVramTot");
-    if (vTot) vTot.textContent = vramTot > 0 ? `/ ${vramTot.toFixed(0)} GB` : "GB";
-    bar("bVram", vramTot > 0 ? (vramUsed / vramTot) * 100 : 0);
+    setText("ovGpuName", gpuOk && g.name ? g.name : "GPU");
+    const p = Number(g.power);
+    const pl = Number(g.power_limit);
+    const parts: string[] = [];
+    if (Number.isFinite(p) && p >= 0) parts.push(pl > 0 ? `${Math.round(p)} / ${Math.round(pl)} W` : `${Math.round(p)} W`);
+    if (Number.isFinite(Number(g.fan)) && Number(g.fan) >= 0) parts.push(`Fan ${Math.round(Number(g.fan))}%`);
+    const clocks = Number(g.clock_core);
+    if (Number.isFinite(clocks) && clocks >= 0) parts.push(`${Math.round(clocks)} MHz`);
+    setText("ovPower", parts.join(" · "));
 
-    const cpu = Number(info?.cpu_pct);
-    const cEl = el("gCpu"); if (cEl) cEl.textContent = Number.isFinite(cpu) && cpu >= 0 ? num(cpu) : "—";
-    bar("bCpu", Number.isFinite(cpu) && cpu >= 0 ? cpu : 0);
+    updateVerdict(util, cpu);
 
-    const ramUsed = Number(info?.ram_used_gb) || 0;
-    const ramTot = Number(info?.ram_total_gb) || 0;
-    const rEl = el("gRam"); if (rEl) rEl.textContent = ramTot > 0 ? ramUsed.toFixed(1) : "—";
-    bar("bRam", ramTot > 0 ? (ramUsed / ramTot) * 100 : 0);
-
-    if (Number.isFinite(utilVal)) {
-      util = utilVal;
-      hist.push(utilVal);
-      if (hist.length > 64) hist.shift();
-      drawSpark();
+    if (util >= 0) {
+      hist.push(util);
+      if (hist.length > 72) hist.shift();
+      drawGraph();
+      const avg = hist.reduce((a, b) => a + b, 0) / hist.length;
+      setText("ovAvg", `${Math.round(avg)}%`);
+      setText("ovPeak", `${Math.round(Math.max(...hist))}%`);
+      setText("ovLow", `${Math.round(Math.min(...hist))}%`);
     }
   } catch { /* ignore */ }
-  return util;
 }
 
 window.addEventListener("storage", (ev: StorageEvent) => {
@@ -195,7 +288,11 @@ window.addEventListener("storage", (ev: StorageEvent) => {
   if (ev.key === "larpx.lang" && ev.newValue) {
     lang = ev.newValue;
     document.documentElement.lang = lang;
-    tickGame();
+    setText("ovStateTxt", el("ovState")?.dataset.on === "1" ? tx().live : tx().idle);
+    updateVerdict(utValue, cpuValue);
+    const first = root.querySelectorAll<HTMLElement>(".ov-k");
+    if (first[0]) first[0].textContent = tx().gpuLoad;
+    setText("ovAvg", el("ovAvg")?.textContent || "");
   }
 });
 

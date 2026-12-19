@@ -6,11 +6,12 @@ import { t, setLang, getLang, LANG_ORDER, LANG_SHORT, LANG_NAMES, type Lang } fr
 import "./style.css";
 import "./vodka.css";
 import "./americas.css";
+import "./studio.css";
 import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAiProvider, paidDailyKey } from "./aiConfig";
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.1.1";
+const VERSION_FALLBACK = "4.2.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -25,7 +26,7 @@ function L(ru: string, en: string, de: string, es: string): string {
 }
 
 const FLUXER_URL = "https://fluxer.gg/lwgea7Sl";
-let cfg: Any = { lang: "en", theme: "vice", skin: "larpx", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL, telemetry: true };
+let cfg: Any = { lang: "en", theme: "vice", skin: "larpx", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, auto_trim: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL, telemetry: true };
 function isVodkaSkin(): boolean { return cfg && cfg.skin === "vodka"; }
 function isAmericasSkin(): boolean { return cfg && cfg.skin === "americas"; }
 function currentSkin(): string { return cfg && ["vodka", "americas"].includes(cfg.skin) ? cfg.skin : "larpx"; }
@@ -79,6 +80,8 @@ let tweakMap = new Map<string, Any>();
 let selectedTweaks = new Set<string>();
 let tweakQuery = "";
 let tweakRisk = "all";
+let tweakGroup = "all";
+let tweakFpsOnly = false;
 let setups: Any[] = [];
 
 let shaderData: Any[] = [];
@@ -103,6 +106,8 @@ let teleError = "";
 let diagData: Any | null = null;
 let extraData: Any | null = null;
 let extraOutput = "";
+let powerInfo: Any | null = null;
+let optLog = "";
 let onlineNow = 0;
 let lastAutoTuneHint = "";
 let logText = "";
@@ -520,7 +525,7 @@ function buildShell() {
   }
   const navSections: [string, string][] = [["", ""], ["play", L("Игра", "Play", "Spielen", "Jugar")], ["library", L("Библиотека", "Library", "Bibliothek", "Biblioteca")], ["community", L("Сообщество", "Community", "Community", "Comunidad")]];
   const navHtml = navSections.map(([sec, label]) => {
-    const items = nav.filter((n) => n[3] === sec).map(([pid, ic, k]) => `<button class="nav-item ${pid === page ? "active" : ""}" data-page="${pid}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("");
+    const items = nav.filter((n) => n[3] === sec).map(([pid, ic, k]) => `<button class="nav-item ${pid === page ? "active" : ""}" data-page="${pid}"><span class="nav-ic">${stIcon(pid)}</span><span>${esc(t(k))}</span></button>`).join("");
     if (!items) return "";
     return `${label ? `<div class="nav-sec">${esc(label)}</div>` : ""}${items}`;
   }).join("");
@@ -564,24 +569,21 @@ function buildShell() {
       <div class="tb-right">
         <div class="state-pill" id="statePill" data-state="${gameState}"><span class="dot"></span><span id="stateText"></span></div>
         <button class="tbtn lang" id="btnLang" title="${esc(t("hint.lang"))}"><span class="flag">${flagSvg(getLang())}</span><span>${LANG_SHORT[getLang()]}</span></button>
-        <button class="tbtn" id="btnTheme" title="${esc(t("hint.theme"))}">◑</button>
-        <button class="tbtn" id="btnSound" title="${esc(t("hint.sound"))}">♪</button>
-        <button class="tbtn" id="btnVideo" title="${esc(t("hint.video"))}">▦</button>
-        <button class="tbtn" id="btnOverlayTop" title="${esc(t("ov.show"))}">◈</button>
+        <button class="tbtn" id="btnTheme" title="${esc(t("hint.theme"))}">${tbIcon("theme")}</button>
+        <button class="tbtn" id="btnSound" title="${esc(t("hint.sound"))}">${tbIcon("sound")}</button>
+        <button class="tbtn" id="btnVideo" title="${esc(t("hint.video"))}">${tbIcon("video")}</button>
+        <button class="tbtn" id="btnOverlayTop" title="${esc(t("ov.show"))}">${tbIcon("overlay")}</button>
         <span class="tb-sep"></span>
-        <button class="tbtn win" id="btnMin" title="Minimize">—</button>
-        <button class="tbtn win" id="btnMax" title="Maximize">▢</button>
-        <button class="tbtn win close" id="btnClose" title="Close">✕</button>
+        <button class="tbtn win" id="btnMin" title="Minimize">${tbIcon("min")}</button>
+        <button class="tbtn win" id="btnMax" title="Maximize">${tbIcon("max")}</button>
+        <button class="tbtn win close" id="btnClose" title="Close">${tbIcon("close")}</button>
       </div>
     </header>
     <div class="body">
       <aside class="sidebar">
         <div class="side-brand">
-          <img class="avatar" src="/media/avatar.png" alt="LarpX" />
-          <div>
-            <div class="brand">larpx</div>
-            <div class="brand-sub">GTA VI LAUNCHER · NEXT</div>
-          </div>
+          <img class="brand-logo" src="/media/logo-larpx.svg" alt="LarpX" />
+          <div class="brand-sub"><span>by</span> <b>sunsetcomp</b></div>
         </div>
         <nav class="nav" id="nav">
           ${navHtml}
@@ -589,7 +591,7 @@ function buildShell() {
         <div class="side-tools">
           <button class="side-link fluxer" id="sideFluxer"><img src="/media/fluxer.png" alt="" /><span>Fluxer</span></button>
           <button class="side-link gh" id="sideGithub"><img src="/media/github.png" alt="" /><span>GitHub</span></button>
-          <button class="side-upd" id="sideUpdate">…</button>
+          <button class="side-upd" id="sideUpdate">${esc(t("check_update"))}</button>
           <div class="side-ver" id="sideVer">${esc(t("version", { v: version }))}</div>
         </div>
       </aside>
@@ -617,6 +619,51 @@ function buildShell() {
   bindShell();
   refreshOwnerNav();
   renderSideUpdate();
+}
+
+function tbIcon(name: string): string {
+  const p: Record<string, string> = {
+    theme: `<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>`,
+    sound: `<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/>`,
+    video: `<rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/>`,
+    overlay: `<rect x="3.5" y="5" width="17" height="12" rx="2.2"/><path d="M8 20h8"/><circle cx="12" cy="11" r="2" fill="currentColor" stroke="none"/>`,
+    min: `<path d="M6 12h12"/>`,
+    max: `<rect x="6" y="6" width="12" height="12" rx="1.6"/>`,
+    close: `<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>`,
+    refresh: `<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/>`,
+    send: `<path d="M4 12l16-8-5 16-4-6z"/><path d="M11 14l9-10"/>`,
+    trash: `<path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6.5 7l1 12h9l1-12"/><path d="M10 11v5M14 11v5"/>`,
+    ban: `<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>`,
+    reply: `<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/>`,
+    shield: `<path d="M12 3l7 3v5c0 4.4-3 7.9-7 10-4-2.1-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>`,
+    bolt: `<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>`,
+    star: `<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>`,
+    check: `<path d="M5 12.5l4.5 4.5L19 7.5"/>`,
+    arrowUp: `<path d="M12 19V5"/><path d="M6.5 10.5L12 5l5.5 5.5"/>`,
+    external: `<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M11 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>`,
+  };
+  return `<svg class="tbi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || ""}</svg>`;
+}
+
+function stIcon(pid: string): string {
+  const p: Record<string, string> = {
+    game: `<rect x="4" y="7" width="16" height="10" rx="4"/><path d="M8 11v2M7 12h2"/><circle cx="15.5" cy="11.5" r=".8" fill="currentColor" stroke="none"/><circle cx="17" cy="13" r=".8" fill="currentColor" stroke="none"/>`,
+    quick: `<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>`,
+    look: `<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-2 0-.6-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.1A4 4 0 0 0 21 10.3C21 6.2 17 3 12 3z"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="9.5" r="1" fill="currentColor" stroke="none"/>`,
+    folders: `<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`,
+    extra: `<line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="8" cy="17" r="2" fill="currentColor" stroke="none"/>`,
+    home: `<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>`,
+    runners: `<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>`,
+    settings: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="17" r="2" fill="currentColor" stroke="none"/>`,
+    tools: `<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`,
+    tweaks: `<path d="M12 3l7 3v5c0 4.4-3 7.9-7 10-4-2.1-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>`,
+    chat: `<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10l3 2.5L8 15"/><line x1="13" y1="15" x2="17" y2="15"/>`,
+    uchat: `<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14c2.8 0 5 2.2 5 5"/>`,
+    news: `<rect x="4" y="5" width="16" height="14" rx="2.4"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>`,
+    stats: `<line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/>`,
+    logs: `<line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="14" y2="17"/>`,
+  };
+  return `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[pid] || p.home}</svg>`;
 }
 
 function amIcon(name: string): string {
@@ -928,6 +975,8 @@ const LOADED: Record<string, boolean> = {};
 
 async function navigate(p: string, section?: string) {
   page = p;
+  const content = document.querySelector<HTMLElement>(".content");
+  if (content) content.scrollTop = 0;
   if (p === "settings" && section) settingsSection = section;
   document.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
   document.querySelector("#vkMore")?.classList.toggle("active", ["news", "stats", "logs"].includes(p));
@@ -946,7 +995,7 @@ async function preload(p: string) {
     } else if (p === "settings") {
       await loadProfileFromBackend();
     } else if (p === "tools") {
-      await Promise.all([loadShaders(), loadVault(), loadDisk(), loadOverlays(), loadVramProcs(), loadDiag(), loadExtra()]);
+      await Promise.all([loadShaders(), loadVault(), loadDisk(), loadOverlays(), loadVramProcs(), loadDiag(), loadExtra(), loadPowerStatus()]);
     } else if (p === "tweaks") {
       if (tweaks.length === 0) await loadTweaks();
       await loadSetups();
@@ -1006,6 +1055,16 @@ async function loadVramProcs() {
 }
 async function loadExtra() {
   try { extraData = await invite("extra_status"); } catch { extraData = null; }
+}
+async function loadPowerStatus() {
+  try { powerInfo = await invite("power_plan_status"); } catch { powerInfo = null; }
+}
+function powerModeLabel(mode: string): string {
+  if (mode === "high") return L("Высокая производительность", "High performance", "Höchstleistung", "Alto rendimiento");
+  if (mode === "balanced") return L("Сбалансированная", "Balanced", "Ausbalanciert", "Equilibrado");
+  if (mode === "ultimate") return L("Максимальная производительность", "Ultimate performance", "Ultimative Leistung", "Rendimiento máximo");
+  if (mode === "saver") return L("Энергосбережение", "Power saver", "Energiesparen", "Ahorro de energía");
+  return L("Другой план", "Custom plan", "Benutzerdefinierter Plan", "Plan personalizado");
 }
 function extraHtml(): string {
   if (!extraData) return `<div class="hint">${esc(L("Нажми «Проверить», чтобы найти дополнительные модули.", "Click Check to detect extra modules.", "Klicke Prüfen, um Extra-Module zu finden.", "Pulsa Comprobar para detectar módulos extra."))}</div>`;
@@ -1427,65 +1486,118 @@ function renderHome(): string {
   const ai = active ? portInfo(active) : null;
   const stLabel = running ? t("state.running") : (gameState === "closed" ? t("state.closed") : t("state.ready"));
   const pr = profile;
-  return `<section class="page home-page">
-    <div class="home-layout">
-      <aside class="card runner-rail">
-        <div class="card-head"><h3>${esc(t("nav.runners"))}</h3><span class="rail-count">${cards.length}</span></div>
-        ${cards.length === 0
-          ? `<div class="card empty">${esc(t("no_runners"))}</div>`
-          : `<div class="runner-list" id="runnerCards">${cards.map(runnerCard).join("")}</div>`}
-        <button class="btn blue rail-add" id="btnAddPort">${esc(t("btn.add_port"))}</button>
+  const seg = (field: string, val: string, cur: string, label: string) => `<button type="button" class="st-seg ${String(cur) === val ? "on" : ""}" data-home-set="${esc(field)}" data-home-val="${esc(val)}">${esc(label)}</button>`;
+  const modeOpts = [["native", "Native"], ["quality", "Quality"], ["balanced", "Balanced"], ["performance", "Performance"]].map(([v, l]) => `<option value="${v}" ${String(pr.mode || "quality") === v ? "selected" : ""}>${l}</option>`).join("");
+  const texLabel = String(pr.tex || "full") === "full"
+    ? L("полные", "full", "Voll", "completas")
+    : String(pr.tex || "").startsWith("2")
+      ? L("−2 уровня", "−2 levels", "−2 Stufen", "−2 niveles")
+      : L("−1 уровень", "−1 level", "−1 Stufe", "−1 nivel");
+  const gpuShort = String(gpu || "GPU").split(" · ")[0];
+  const fgNote = String(pr.fg || "off") === "off" ? L("генерация выключена", "frame generation off", "Frame Generation aus", "generación desactivada") : `FG ${pr.fg}`;
+  const runnerLine = active ? `${portInfo(active).title} · ${runnerKindLabel(active.kind || "larp")}` : t("no_runners");
+  return `<section class="page studio-home">
+    <header class="studio-head">
+      <div class="studio-head-txt">
+        <div class="studio-eyebrow"><span class="studio-live-dot ${running ? "on" : ""}"></span>LARPX NEXT <span class="studio-slash">/</span> ${esc(running ? L("ИГРА ЗАПУЩЕНА", "IN GAME", "IM SPIEL", "EN JUEGO") : L("ГОТОВ К ЗАПУСКУ", "READY TO PLAY", "BEREIT", "LISTO"))}</div>
+        <h1 class="studio-title">${esc(running ? L("Играем в GTA VI", "Playing GTA VI", "GTA VI läuft", "Jugando a GTA VI") : "Grand Theft Auto VI")}</h1>
+        <p class="studio-sub">${esc(runnerLine)}${gameDir ? ` <span class="studio-dot-sep">·</span> ${esc(gameDir)}` : ""}</p>
+      </div>
+      <div class="studio-head-actions">
+        <button class="btn ghost small" id="btnOpenLog">${esc(t("log.title"))}</button>
+        <button class="btn ghost small" id="btnGameFolder">${esc(t("btn.game_folder"))}</button>
+        <button class="btn ghost small ${overlayVisible ? "on" : ""}" id="btnOverlayHome" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
+      </div>
+    </header>
+
+    <div class="studio-metrics">
+      <div class="studio-metric accent">
+        <span class="sm-k">${esc(L("Ограничение кадров", "Frame rate", "Bildrate", "Fotogramas"))}</span>
+        <div class="sm-v"><b>${esc(String(pr.fps || "60"))}</b><i>fps</i></div>
+        <span class="sm-note">${esc(fgNote)}</span>
+      </div>
+      <div class="studio-metric">
+        <span class="sm-k">${esc(L("Апскейлер", "Upscaler", "Upscaler", "Escalador"))}</span>
+        <div class="sm-v"><b>${esc(String(pr.upscaler || "dlss").toUpperCase())}</b><i>${esc(String(pr.mode || "quality"))}</i></div>
+        <span class="sm-note">${esc(pr.profile === "x" ? "Series X" : "Series S")} · ${esc(L("текстуры", "textures", "Texturen", "texturas"))}: ${esc(texLabel)}</span>
+      </div>
+      <div class="studio-metric">
+        <span class="sm-k">${esc(L("Бюджет видеопамяти", "VRAM budget", "VRAM-Budget", "Presupuesto VRAM"))}</span>
+        <div class="sm-v"><b>${esc(String(pr.budget || "4200"))}</b><i>MB</i></div>
+        <span class="sm-note">${esc(L("Reflex", "Reflex", "Reflex", "Reflex"))}: ${esc(String(pr.reflex || "off"))} · ${cards.length} ${esc(L("раннер(а)", "runner(s)", "Runner", "runner(s)"))}</span>
+      </div>
+    </div>
+
+    <div class="studio-main">
+      <section class="studio-card studio-quick">
+        <div class="studio-card-head">
+          <h3>${esc(L("Быстрые настройки", "Quick settings", "Schnelleinstellungen", "Ajustes rápidos"))}</h3>
+          <div class="studio-head-links">
+            <button class="studio-link" id="homeOptGuide">${esc(L("Гид по оптимизации", "Optimization guide", "Optimierungsleitfaden", "Guía de optimización"))}</button>
+            <button class="studio-link" id="studioAllSettings">${esc(L("Все настройки →", "All settings →", "Alle Einstellungen →", "Todos los ajustes →"))}</button>
+          </div>
+        </div>
+        <div class="studio-rows">
+          <div class="st-row">
+            <div class="st-row-txt"><b>${esc(L("Профиль консоли", "Console profile", "Konsolenprofil", "Perfil de consola"))}</b><span>${esc(L("Игра видит Series S (легче для видеокарты) или Series X.", "The game sees Series S (lighter on the GPU) or Series X.", "Das Spiel sieht Series S (leichter für die GPU) oder Series X.", "El juego ve Series S (más ligero para la GPU) o Series X."))}</span></div>
+            <div class="st-seg-group">${seg("profile", "s", String(pr.profile || "s"), "Series S")}${seg("profile", "x", String(pr.profile || "s"), "Series X")}</div>
+          </div>
+          <div class="st-row">
+            <div class="st-row-txt"><b>${esc(L("Апскейлер", "Upscaler", "Upscaler", "Escalador"))}</b><span>${esc(L("Рисует кадр в меньшем разрешении и масштабирует его.", "Renders at a lower resolution and upscales the picture.", "Rendert in niedrigerer Auflösung und skaliert das Bild hoch.", "Renderiza a menor resolución y escala la imagen."))}</span></div>
+            <div class="st-controls">
+              <div class="st-seg-group">${seg("upscaler", "dlss", String(pr.upscaler || "dlss"), "DLSS")}${seg("upscaler", "fsr", String(pr.upscaler || "dlss"), "FSR")}${seg("upscaler", "off", String(pr.upscaler || "dlss"), "Off")}</div>
+              <select class="input select st-select" data-home-field="mode">${modeOpts}</select>
+            </div>
+          </div>
+          <div class="st-row">
+            <div class="st-row-txt"><b>${esc(L("Генерация кадров", "Frame generation", "Frame Generation", "Generación de fotogramas"))}</b><span>${esc(L("Вставляет сгенерированные кадры между реальными.", "Inserts generated frames between rendered ones.", "Fügt generierte Bilder zwischen gerenderte ein.", "Intercala fotogramas generados entre los reales."))}</span></div>
+            <div class="st-seg-group">${seg("fg", "off", String(pr.fg || "2x"), "Off")}${seg("fg", "2x", String(pr.fg || "2x"), "2x")}${seg("fg", "3x", String(pr.fg || "2x"), "3x")}${seg("fg", "4x", String(pr.fg || "2x"), "4x")}</div>
+          </div>
+          <div class="st-row">
+            <div class="st-row-txt"><b>${esc(L("Ограничение FPS", "FPS cap", "FPS-Limit", "Límite de FPS"))}</b><span>${esc(L("Максимальная частота кадров, которую ставит игра.", "Highest frame rate the game targets.", "Höchste Bildrate, die das Spiel anstrebt.", "Frecuencia máxima a la que apunta el juego."))}</span></div>
+            <div class="st-seg-group">${["30", "40", "60"].map((v) => seg("fps", v, String(pr.fps || "60"), v)).join("")}</div>
+          </div>
+          <div class="st-row">
+            <div class="st-row-txt"><b>${esc(L("Детализация текстур", "Texture detail", "Texturdetails", "Detalle de texturas"))}</b><span>${esc(L("Снижает качество текстур, чтобы освободить память видеокарты.", "Lowers texture quality to free video memory.", "Senkt die Texturqualität, um Videospeicher freizugeben.", "Baja la calidad de texturas para liberar memoria de vídeo."))}</span></div>
+            <div class="st-seg-group">${seg("tex", "full", String(pr.tex || "full"), L("Полные", "Full", "Voll", "Completas"))}${seg("tex", "1 level down", String(pr.tex || "full"), "−1")}${seg("tex", "2 levels down", String(pr.tex || "full"), "−2")}</div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="studio-side">
+        <section class="studio-card studio-runners">
+          <div class="studio-card-head"><h3>${esc(t("nav.runners"))}</h3><span class="studio-count">${cards.length}</span></div>
+          ${cards.length === 0
+            ? `<div class="hint">${esc(t("no_runners"))}</div>`
+            : `<div class="runner-list" id="runnerCards">${cards.map(runnerCard).join("")}</div>`}
+          <button class="btn ghost small st-add" id="btnAddPort">${esc(t("btn.add_port"))}</button>
+        </section>
+        <section class="studio-card studio-links">
+          <div class="studio-card-head"><h3>${esc(L("Полезное", "Shortcuts", "Nützliches", "Accesos"))}</h3></div>
+          <div class="studio-links-row">
+            <button class="st-link" id="btnDlss5" title="${esc(t("dl5.hint"))}">DLSS 5</button>
+            <button class="st-link" id="btnDlVodka" title="${esc(t("dl.vodka"))}">VODKA</button>
+            <button class="st-link" id="btnDlLarp" title="${esc(t("dl.larp"))}">larpcity</button>
+            <button class="st-link" id="btnSaves" title="${esc(t("btn.saves"))}">${esc(L("Сейвы 100%", "Saves 100%", "Saves 100%", "Guardado 100%"))}</button>
+            <button class="st-link" id="btnPorts" title="${esc(L("Статус портов", "Port status", "Port-Status", "Estado de puertos"))}">${esc(L("Порты", "Ports", "Ports", "Puertos"))}</button>
+            <button class="st-link" id="btnMods" title="${esc(L("Моды GTA VI", "GTA VI mods", "GTA-VI-Mods", "Mods de GTA VI"))}">${esc(L("Моды", "Mods", "Mods", "Mods"))}</button>
+          </div>
+        </section>
       </aside>
-      <div class="home-main">
-        <div class="card home-hero">
-          <div class="hero-top">
-            <div class="chips">
-              <span class="chip ${running ? "accent" : "ok"}">${esc(stLabel)}</span>
-              <span class="chip accent">${esc(t("home.active", { n: cards.length }))}</span>
-              <span class="chip" id="chipSys">${esc(gpu)}</span>
-              <span class="chip ${gameDir ? "ok" : "warn"}">${esc(t(gameDir ? "home.game_found" : "home.game_missing"))}</span>
-            </div>
-          </div>
-          <div class="hero-content">
-            <div class="hero-info">
-              <div class="hero-kicker">${esc(t("home.title"))}</div>
-              <h1 class="hero-title">${esc(ai ? ai.title : t("runtime.none"))}</h1>
-              <div class="hero-sub">${active ? esc(runnerKindLabel(active.kind || "larp")) : esc(t("no_runners"))}</div>
-              <div class="hero-pills">
-                <span class="hero-pill"><b>${pr.profile === "x" ? "Series X" : "Series S"}</b></span>
-                <span class="hero-pill"><b>${esc(String(pr.fps || "60"))}</b> FPS</span>
-                <span class="hero-pill"><b>${esc(String(pr.budget || "4200"))}</b> MB</span>
-                <span class="hero-pill"><b>${esc(String(pr.upscaler || "dlss").toUpperCase())}</b> · ${esc(String(pr.mode || "quality"))}</span>
-                <span class="hero-pill">FG <b>${esc(String(pr.fg || "2x"))}</b></span>
-              </div>
-              <div class="hero-actions">
-                <button class="btn primary glow launch hero-launch" id="btnLaunchTop">${esc(running ? t("stop") : (runtimeKind === "vodka" ? t("open_vodka") : t("btn.start_game")))}</button>
-                <button class="btn turbo glow2" id="btnTurbo" title="${esc(t("btn.turbo_hint"))}">${esc(t("btn.turbo"))}</button>
-                <button class="btn ghost" id="btnGameFolder">${esc(t("btn.game_folder"))}</button>
-                <button class="btn ${overlayVisible ? "primary" : "ghost"}" id="btnOverlayHome" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
-              </div>
-            </div>
-            <div class="hero-art" aria-hidden="true">
-              <img src="/media/avatar.png" alt="" />
-              <span>LarpX Next</span>
-            </div>
-          </div>
-        </div>
-        <div class="card log-card">
-          <div class="card-head"><h3>${esc(t("log.title"))}</h3><button class="btn small" id="btnOpenLog">${esc(t("logs.open"))}</button></div>
-          ${renderLogBox("homeLog")}
-        </div>
-        <div class="card links-card">
-          <div class="card-head"><h3>${esc(t("links.title"))}</h3></div>
-          <div class="links-row">
-            <button class="btn link-btn dl5" id="btnDlss5" title="${esc(t("dl5.hint"))}"><span class="dl5-badge">DLSS</span><span class="dl5-num">5</span></button>
-            <button class="btn link-btn" id="btnDlVodka">${esc(t("dl.vodka"))}</button>
-            <button class="btn link-btn" id="btnDlLarp">${esc(t("dl.larp"))}</button>
-            <button class="btn link-btn cyan" id="btnSaves">${esc(t("btn.saves"))}</button>
-            <button class="btn link-btn cyan" id="btnPorts">${esc(t("btn.ports"))}</button>
-            <button class="btn link-btn violet" id="btnMods">${esc(t("btn.mods"))}</button>
-          </div>
-        </div>
+    </div>
+
+    <div class="studio-actionbar">
+      <div class="studio-statusline">
+        <span class="studio-live-dot ${running ? "on" : ""}"></span>
+        <b>${esc(stLabel)}</b>
+        <span class="studio-dot-sep">·</span>
+        <span class="studio-status-gpu" title="${esc(gpu || "GPU")}">${esc(gpuShort)}</span>
+        <span class="studio-dot-sep">·</span>
+        <span>${esc(gameDir ? t("home.game_found") : t("home.game_missing"))}</span>
+      </div>
+      <div class="studio-action-btns">
+        <button class="btn ghost" id="btnTurbo" title="${esc(t("btn.turbo_hint"))}">${esc(t("btn.turbo"))}</button>
+        <button class="btn primary studio-launch" id="btnLaunchTop">${esc(running ? t("stop") : (runtimeKind === "vodka" ? t("open_vodka") : t("btn.start_game")))}</button>
       </div>
     </div>
   </section>`;
@@ -1638,6 +1750,26 @@ function bindVodkaHome() {
 
 function bindHome() {
   $("#btnLaunchTop")?.addEventListener("click", startOrStop);
+  $("#studioAllSettings")?.addEventListener("click", () => { playCue("click"); navigate("settings"); });
+  const studioRoot = document.querySelector<HTMLElement>(".studio-home");
+  studioRoot?.addEventListener("click", async (e: Event) => {
+    const b = (e.target as HTMLElement).closest("[data-home-set]") as HTMLElement | null;
+    if (!b) return;
+    const f = b.dataset.homeSet || "";
+    if (!f) return;
+    profile[f] = b.dataset.homeVal || "";
+    playCue("click");
+    if (runtime) await saveProfileFlow(true);
+    paint(false);
+  });
+  studioRoot?.querySelectorAll<HTMLSelectElement>("select[data-home-field]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      profile[sel.dataset.homeField || ""] = sel.value;
+      playCue("click");
+      if (runtime) await saveProfileFlow(true);
+      paint(false);
+    });
+  });
   $("#runnerCards")?.addEventListener("click", async (e: MouseEvent) => {
     const card = (e.target as HTMLElement).closest(".runner-card") as HTMLElement | null;
     if (!card || !card.dataset.path) return;
@@ -1648,6 +1780,7 @@ function bindHome() {
   $("#btnOverlayHome")?.addEventListener("click", () => toggleOverlay());
   $("#btnOpenLog")?.addEventListener("click", () => openFolder(runtime ? runtime + "\\logs" : ""));
   $("#btnTurbo")?.addEventListener("click", turboFlow);
+  $("#homeOptGuide")?.addEventListener("click", () => navigate("tweaks"));
   $("#btnDlss5")?.addEventListener("click", () => openUrl(URL_DLSS5));
   $("#btnDlVodka")?.addEventListener("click", () => openUrl(URL_VODKA));
   $("#btnDlLarp")?.addEventListener("click", () => openUrl(URL_VODKA));
@@ -1748,6 +1881,8 @@ async function turboFlow() {
         else if (a === "vodka_rt") labels.push(t("t.turbo_vodka"));
         else if (a.startsWith("apps:")) labels.push(t("t.turbo_apps", { n: a.slice(5) }));
         else if (a === "priority") labels.push(t("t.turbo_prio"));
+        else if (a === "power") labels.push(L("план питания: высокая производительность", "power plan: high performance", "Energieplan: Höchstleistung", "plan de energía: alto rendimiento"));
+        else if (a.startsWith("trim:")) labels.push(L(`память очищена (${a.slice(5)})`, `memory trimmed (${a.slice(5)})`, `Speicher bereinigt (${a.slice(5)})`, `memoria liberada (${a.slice(5)})`));
       }
       toast(t("t.turbo_done", { a: labels.join("; ") }), "ok");
       playCue("ok");
@@ -1840,7 +1975,11 @@ function seg(field: string, value: string, opts: [string, string][]): string {
 function extraDefs(): { field: string; label: string; opts: [string, string][] }[] {
   const q: [string, string][] = [["low", t("opt.low")], ["medium", t("opt.medium")], ["high", t("opt.high")], ["ultra", t("opt.ultra")]];
   const q3: [string, string][] = q.slice(0, 3);
-  return [
+  const onoff: [string, string][] = [["on", t("opt.on")], ["off", t("opt.off")]];
+  const defs: { field: string; label: string; opts: [string, string][] }[] = [
+    { field: "draw_scale", label: "set.x.draw_scale", opts: [["100%", "100%"], ["85%", "85%"], ["75%", "75%"], ["65%", "65%"], ["50%", "50%"]] },
+    { field: "crowd_density", label: "set.x.crowd", opts: [["100%", "100%"], ["85%", "85%"], ["70%", "70%"], ["60%", "60%"], ["50%", "50%"]] },
+    { field: "traffic_density", label: "set.x.traffic", opts: [["100%", "100%"], ["85%", "85%"], ["70%", "70%"], ["60%", "60%"], ["50%", "50%"]] },
     { field: "gfx_preset", label: "set.x.gfx", opts: [["0", t("opt.low")], ["1", t("opt.medium")], ["2", t("opt.high")], ["3", t("opt.ultra")]] },
     { field: "dir_shadow", label: "set.x.dir", opts: q },
     { field: "gi", label: "set.x.gi", opts: q },
@@ -1856,9 +1995,22 @@ function extraDefs(): { field: string; label: string; opts: [string, string][] }
     { field: "hair", label: "set.x.hair", opts: q3 },
     { field: "lod_bias", label: "set.x.lod", opts: [["0", "0"], ["1", "1"]] },
     { field: "hd_count", label: "set.x.hd", opts: [["0", "0"], ["4", "4"], ["8", "8"]] },
+    { field: "motion_blur", label: "set.x.mblur", opts: onoff },
+    { field: "dof", label: "set.x.dof", opts: onoff },
+    { field: "vignette", label: "set.x.vignette", opts: onoff },
+    { field: "heat_haze", label: "set.x.heathaze", opts: onoff },
+    { field: "dark_edges", label: "set.x.darkedges", opts: onoff },
+    { field: "aim_vignette", label: "set.x.aimvig", opts: onoff },
     { field: "first_person", label: "set.x.fpv", opts: [["off", t("opt.off")], ["on", t("opt.on")]] },
     { field: "sharpening", label: "set.x.sharp", opts: [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]] },
   ];
+  if (runtimeKind === "vodka") {
+    defs.unshift(
+      { field: "rt", label: "set.x.rt", opts: [["off", t("opt.off")], ["hardware", t("opt.on")]] },
+      { field: "vsync", label: "set.x.vsync", opts: [["off", t("opt.off")], ["on", t("opt.on")]] },
+    );
+  }
+  return defs;
 }
 
 function folderEntries(): { key: string; path: string }[] {
@@ -1922,11 +2074,11 @@ function renderSettings(): string {
   ];
   const tabsHtml = isVodkaSkin()
     ? vkTabs.map(([id, label]) => `<button type="button" class="settings-tab ${settingsSection === id ? "active" : ""}" data-settings-tab="${id}"><span>${esc(label)}</span></button>`).join("")
-    : `<button type="button" class="settings-tab ${settingsSection === "game" ? "active" : ""}" data-settings-tab="game"><span class="settings-tab-ic">🎮</span><span>${esc(L("Game profile", "Game profile", "Spielprofil", "Perfil de juego"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "quick" ? "active" : ""}" data-settings-tab="quick"><span class="settings-tab-ic">⚡</span><span>${esc(L("Quick presets", "Quick presets", "Schnellprofile", "Ajustes rápidos"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "look" ? "active" : ""}" data-settings-tab="look"><span class="settings-tab-ic">🎨</span><span>${esc(L("Interface", "Interface", "Oberfläche", "Interfaz"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "folders" ? "active" : ""}" data-settings-tab="folders"><span class="settings-tab-ic">📁</span><span>${esc(L("Folders", "Folders", "Ordner", "Carpetas"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "extra" ? "active" : ""}" data-settings-tab="extra"><span class="settings-tab-ic">⚙</span><span>${esc(L("Extra settings", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra"))}</span></button>`;
+    : `<button type="button" class="settings-tab ${settingsSection === "game" ? "active" : ""}" data-settings-tab="game"><span class="settings-tab-ic">${stIcon("game")}</span><span>${esc(L("Game profile", "Game profile", "Spielprofil", "Perfil de juego"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "quick" ? "active" : ""}" data-settings-tab="quick"><span class="settings-tab-ic">${stIcon("quick")}</span><span>${esc(L("Quick presets", "Quick presets", "Schnellprofile", "Ajustes rápidos"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "look" ? "active" : ""}" data-settings-tab="look"><span class="settings-tab-ic">${stIcon("look")}</span><span>${esc(L("Interface", "Interface", "Oberfläche", "Interfaz"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "folders" ? "active" : ""}" data-settings-tab="folders"><span class="settings-tab-ic">${stIcon("folders")}</span><span>${esc(L("Folders", "Folders", "Ordner", "Carpetas"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "extra" ? "active" : ""}" data-settings-tab="extra"><span class="settings-tab-ic">${stIcon("extra")}</span><span>${esc(L("Extra settings", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra"))}</span></button>`;
   const gameCard = `<div class="card">
         <div class="card-head"><h3>${esc(t("set.profile"))}</h3></div>
         ${seg("profile", pr.profile, [["s", "Series S"], ["x", "Series X"]])}
@@ -1940,7 +2092,10 @@ function renderSettings(): string {
         <div class="field"><label>${esc(t("set.fg"))}</label>${seg("fg", pr.fg, fgOpts)}</div>
         <div class="field"><label>${esc(t("set.reflex"))}</label>${seg("reflex", pr.reflex, refOpts)}</div>
         <div class="field"><label>${esc(t("set.tex"))}</label>${seg("tex", pr.tex, texOpts)}</div>
-        <div class="field"><label>${esc(t("set.res"))}</label><input class="input" id="resInput" value="${esc(pr.res)}" placeholder="default" /></div>
+        <div class="field"><label>${esc(t("set.res"))}</label><input class="input" id="resInput" value="${esc(pr.res)}" placeholder="default" />
+          <div class="hint">${esc(L("Разрешение применяется в VODKA (launcher-config). В Larp/CNF разрешение меняется в самой игре (F10).", "Resolution applies in VODKA (launcher-config). In Larp/CNF change it in the game (F10).", "Die Auflösung wird in VODKA angewendet (Launcher-Konfiguration). In Larp/CNF im Spiel ändern (F10).", "La resolución se aplica en VODKA (launcher-config). En Larp/CNF cámbiala en el juego (F10)."))}</div>
+        </div>
+        <div class="hint">${esc(L("Все параметры записываются в реальные файлы раннера: settings.ini (upscaler, режим, FG, Reflex, текстуры, качество, frame_rate), options.ini и launcher-config.json VODKA.", "Every option is written into the runner's real files: settings.ini (upscaler, mode, FG, Reflex, textures, quality, frame_rate), options.ini and VODKA launcher-config.json.", "Alle Optionen werden in die echten Dateien des Runners geschrieben: settings.ini (Upscaler, Modus, FG, Reflex, Texturen, Qualität, frame_rate), options.ini und VODKA launcher-config.json.", "Todas las opciones se escriben en los archivos reales del runner: settings.ini (upscaler, modo, FG, Reflex, texturas, calidad, frame_rate), options.ini y launcher-config.json de VODKA."))}</div>
         <div class="row-end"><button class="btn primary glow" id="btnSaveProfile">${esc(t("btn.apply_profile"))}</button></div>
       </div>`;
   const quickCard = `<div class="card">
@@ -1950,8 +2105,9 @@ function renderSettings(): string {
             <button class="qbtn" data-q="balance"><b>${esc(t("quick.bal"))}</b><span>40 fps · 3000 MB · DLSS quality · −1</span></button>
             <button class="qbtn" data-q="quality"><b>${esc(t("quick.qual"))}</b><span>60 fps · 5000 MB · DLSS quality · full</span></button>
           </div>
+          <div class="hint" style="margin-top:8px">${esc(L("Не знаете, что выбрать? Нажмите «Автопилот настроек» — лаунчер сам подберёт MAX FPS, BALANCE или QUALITY по вашей видеокарте и ОЗУ.", "Not sure what to pick? Press Auto-tune settings — it chooses MAX FPS, BALANCE or QUALITY from your GPU and RAM.", "Unsicher, was wählen? Drücke Auto-Tuning — es wählt MAX FPS, BALANCE oder QUALITY anhand von GPU und RAM.", "¿No sabes qué elegir? Pulsa Ajuste automático: elige MAX FPS, BALANCE o QUALITY según tu GPU y RAM."))}</div>
           <div class="row-btns" style="margin-top:12px">
-            <button class="btn primary glow" id="btnAutoTune" title="${esc(L("Подберёт пресет по видеокарте и оперативной памяти", "Picks a preset from your GPU and RAM", "Wählt ein Preset anhand von GPU und RAM", "Elige un preset según tu GPU y RAM"))}">⚡ ${esc(L("Автопилот настроек", "Auto-tune settings", "Auto-Tuning", "Ajuste automático"))}</button>
+            <button class="btn primary glow" id="btnAutoTune" title="${esc(L("Подберёт пресет по видеокарте и оперативной памяти", "Picks a preset from your GPU and RAM", "Wählt ein Preset anhand von GPU und RAM", "Elige un preset según tu GPU y RAM"))}">${tbIcon("bolt")} ${esc(L("Автопилот настроек", "Auto-tune settings", "Auto-Tuning", "Ajuste automático"))}</button>
           </div>
           <div class="hint" id="autoTuneHint" style="margin-top:8px">${esc(lastAutoTuneHint || "")}</div>
           <div class="hint" style="margin-top:6px">${esc(t("profile.note"))}</div>
@@ -1984,6 +2140,7 @@ function renderSettings(): string {
           <label class="checkline"><input type="checkbox" id="chkVideo" ${cfg.video ? "checked" : ""}/> <span>${esc(t("set.video_on"))}</span></label>
           <label class="checkline"><input type="checkbox" id="chkOvAuto" ${cfg.overlay_autostart ? "checked" : ""}/> <span>${esc(t("set.overlay_auto"))}</span></label>
           <label class="checkline"><input type="checkbox" id="chkPriority" ${cfg.launch_priority ? "checked" : ""}/> <span>${esc(t("set.priority"))}</span></label>
+          <label class="checkline"><input type="checkbox" id="chkAutoTrim" ${cfg.auto_trim ? "checked" : ""}/> <span>${esc(L("Освобождать память перед запуском игры", "Free memory before launch", "Speicher vor dem Start freigeben", "Liberar memoria antes de iniciar"))}</span></label>
           <label class="checkline"><input type="checkbox" id="chkNotify" ${cfg.notify !== false ? "checked" : ""}/> <span>${esc(t("hint.notify"))}</span></label>
           <label class="checkline"><input type="checkbox" id="chkTelemetry" ${cfg.telemetry !== false ? "checked" : ""}/> <span>${esc(L("Отправлять анонимную статистику (версия, ОС, раннер)", "Send anonymous statistics (version, OS, runner)", "Anonyme Statistik senden (Version, OS, Runner)", "Enviar estadísticas anónimas (versión, SO, runner)"))}</span></label>
           <div class="row-btns" style="justify-content:flex-start;margin-top:12px">
@@ -2021,6 +2178,26 @@ function syncSegUI() {
   });
 }
 
+function presetExtras(key: "speed" | "balance" | "quality"): Any {
+  const base: Any = { motion_blur: "off", dof: "off", vignette: "off", heat_haze: "off", dark_edges: "off", aim_vignette: "off", rt: "off", vsync: "off" };
+  if (key === "speed") {
+    return { ...base, draw_scale: "75%", crowd_density: "60%", traffic_density: "60%", gfx_preset: "0", dir_shadow: "low", gi: "low", lighting: "low", local_shadow: "low", reflection: "low", particle: "low", volumetrics: "low", water: "low", mirror: "low", bvh: "low", texture_q: "medium", hair: "low", lod_bias: "0", hd_count: "4" };
+  }
+  if (key === "balance") {
+    return { ...base, draw_scale: "85%", crowd_density: "70%", traffic_density: "70%", gfx_preset: "1", dir_shadow: "medium", gi: "low", lighting: "medium", local_shadow: "medium", reflection: "medium", particle: "medium", volumetrics: "low", water: "medium", mirror: "medium", bvh: "medium", texture_q: "high", hair: "medium", lod_bias: "0", hd_count: "4" };
+  }
+  return { ...base, draw_scale: "100%", crowd_density: "85%", traffic_density: "85%", gfx_preset: "2", dir_shadow: "medium", gi: "medium", lighting: "medium", local_shadow: "medium", reflection: "medium", particle: "medium", volumetrics: "medium", water: "medium", mirror: "medium", bvh: "medium", texture_q: "high", hair: "medium", lod_bias: "1", hd_count: "8" };
+}
+
+function presetProfile(key: "speed" | "balance" | "quality"): Any {
+  const core: Any = {
+    speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
+    balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
+    quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
+  }[key];
+  return { ...(core || {}), extra: presetExtras(key) };
+}
+
 async function saveProfileFlow(silent = false) {
   if (!runtime) { toast(t("t.no_runner"), "warn"); return; }
   try {
@@ -2034,7 +2211,14 @@ async function saveProfileFlow(silent = false) {
     const res = await invite("save_profile", { profile: copy });
     if (res && res.ok) {
       await persist({ profile: copy.profile, runtime } as Any);
-      if (!silent) { toast(t("profile.saved"), "ok"); playCue("ok"); }
+      if (!silent) {
+        const files: string[] = [];
+        if (res.settings) files.push("settings.ini");
+        if (res.options) files.push("options.ini");
+        if (res.vodka_config) files.push("launcher-config.json");
+        toast(t("profile.saved") + (files.length ? ` · ${files.join(", ")}` : ""), "ok");
+        playCue("ok");
+      }
     }
   } catch (e) { toast(String(e), "error"); }
 }
@@ -2105,6 +2289,7 @@ function bindSettings() {
   bindChk("#chkVideo", "video", () => updateVideo());
   bindChk("#chkOvAuto", "overlay_autostart");
   bindChk("#chkPriority", "launch_priority");
+  bindChk("#chkAutoTrim", "auto_trim");
   bindChk("#chkNotify", "notify");
   bindChk("#chkTelemetry", "telemetry", (v) => { if (v) { teleBooted = false; telemetryBoot(); telemetryHeartbeat(); } else { telemetryStop(); } });
   const bindPal = (id: string, key: "accent" | "accent2" | "bg") => {
@@ -2149,9 +2334,9 @@ function bindSettings() {
       const vram = g.ok ? Number(g.vram_gb || 0) : 0;
       const ram = Number(info.ram_total_gb || 0);
       const sets: Record<string, Any> = {
-        speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-        balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
-        quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
+        speed: presetProfile("speed"),
+        balance: presetProfile("balance"),
+        quality: presetProfile("quality"),
       };
       let key: "speed" | "balance" | "quality" = "balance";
       if (vram >= 11 && ram >= 30) key = "quality";
@@ -2181,9 +2366,9 @@ function bindSettings() {
     b.addEventListener("click", async () => {
       const q = b.dataset.q;
       const sets: Record<string, Any> = {
-        speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-        balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
-        quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
+        speed: presetProfile("speed"),
+        balance: presetProfile("balance"),
+        quality: presetProfile("quality"),
       };
       if (q && sets[q]) {
         Object.assign(profile, sets[q]);
@@ -2277,6 +2462,28 @@ function renderTools(): string {
   return `<section class="page">
     <div class="page-head"><div><h1 class="page-title">${esc(t("tools.title"))}</h1></div></div>
     ${renderDiagCard()}
+    <div class="card" id="optCard">
+      <div class="card-head"><h3>${esc(L("Оптимизация", "Optimization", "Optimierung", "Optimización"))}</h3><div class="row-btns">
+        <button class="btn small primary" id="btnFreeMem">${esc(L("Освободить память", "Free memory", "Speicher freigeben", "Liberar memoria"))}</button>
+        <button class="btn small" id="btnBoostPrio">${esc(L("Повысить приоритет", "Boost priority", "Priorität erhöhen", "Subir prioridad"))}</button>
+      </div></div>
+      <div class="hint">${esc(L("Безопасные действия без перезагрузки: очистка рабочих наборов фоновых приложений, высокий приоритет для игры и раннера, план питания и сброс DNS.", "Safe no-reboot actions: trim background working sets, boost game and runner priority, switch power plan and flush DNS.", "Sichere Aktionen ohne Neustart: Working Sets von Hintergrund-Apps leeren, Spiel- und Runner-Priorität erhöhen, Energieplan wechseln und DNS leeren.", "Acciones seguras sin reiniciar: liberar memoria de apps en segundo plano, subir prioridad del juego y runner, cambiar plan de energía y limpiar DNS."))}</div>
+      <div class="opt-steps">
+        <div class="opt-step"><span class="opt-num">1</span><div><b>${esc(L("Пресет игры", "Game profile", "Spielprofil", "Perfil de juego"))}</b><p>${esc(L("Задаёт разрешение, FPS, апскейлер и бюджет памяти. Не уверены — нажмите «Автопилот настроек» в разделе «Быстрые пресеты».", "Sets resolution, FPS, upscaler and memory budget. Unsure — press Auto-tune in Quick presets.", "Setzt Auflösung, FPS, Upscaler und Speicherbudget. Unsicher — Auto-Tuning in Schnellprofile drücken.", "Define resolución, FPS, escalador y presupuesto de memoria. Si dudas, pulsa Ajuste automático en Ajustes rápidos."))}</p><div class="row-btns"><button class="btn small" id="optToPresets">${esc(L("Открыть пресеты", "Open presets", "Profile öffnen", "Abrir ajustes"))}</button><button class="btn small" id="optToTweaks">${esc(L("Открыть твики", "Open tweaks", "Tweaks öffnen", "Abrir tweaks"))}</button></div></div></div>
+        <div class="opt-step"><span class="opt-num">2</span><div><b>${esc(L("TURBO перед запуском", "TURBO before launch", "TURBO vor dem Start", "TURBO antes de lanzar"))}</b><p>${esc(L("Кнопка TURBO на главной применяет пресет, закрывает лишние фоновые приложения, освобождает память и включает высокий приоритет для игры и раннера.", "The TURBO button on Home applies the preset, closes extra background apps, frees memory and enables high priority for the game and runner.", "TURBO auf Home setzt das Profil, schließt überflüssige Hintergrund-Apps, gibt Speicher frei und aktiviert hohe Priorität für Spiel und Runner.", "El botón TURBO en Inicio aplica el perfil, cierra apps de fondo innecesarias, libera memoria y activa alta prioridad para el juego y runner."))}</p></div></div>
+        <div class="opt-step"><span class="opt-num">3</span><div><b>${esc(L("Питание, память и приоритет", "Power, memory and priority", "Energie, Speicher und Priorität", "Energía, memoria y prioridad"))}</b><p>${esc(L("«Высокая производительность» включает план питания, «Освободить память» и «Повысить приоритет» можно нажимать прямо во время игры. Всё откатывается кнопкой «Вернуть исходный план» / «Откатить TURBO-твики».", "High performance switches the power plan; Free memory and Boost priority are safe to use while playing. Undo with Restore original plan / Undo TURBO tweaks.", "Höchstleistung wechselt den Energieplan; Speicher freigeben und Priorität erhöhen sind auch im Spiel sicher. Rückgängig mit Ursprünglichen Plan wiederherstellen / TURBO-Tweaks zurücksetzen.", "Alto rendimiento cambia el plan de energía; Liberar memoria y Subir prioridad se pueden usar mientras juegas. Deshaz con Restaurar plan original / Revertir ajustes TURBO."))}</p></div></div>
+        <div class="opt-step"><span class="opt-num">4</span><div><b>${esc(L("Твики", "Tweaks", "Tweaks", "Tweaks"))}</b><p>${esc(L("В разделе «Твики» нажмите «Выбрать рекомендуемые» — это только безопасные игровые настройки, которые можно откатить в один клик.", "In Tweaks press Select recommended — only safe gaming settings that can be rolled back in one click.", "In Tweaks Empfohlene wählen drücken — nur sichere Gaming-Einstellungen, mit einem Klick umkehrbar.", "En Tweaks pulsa Seleccionar recomendados: solo ajustes seguros de juegos, reversibles con un clic."))}</p></div></div>
+      </div>
+      <div class="row"><span class="row-name">${esc(L("Текущий план питания", "Current power plan", "Aktueller Energieplan", "Plan de energía actual"))}</span><span class="row-val">${esc(powerInfo ? powerModeLabel(powerInfo.mode) : "…")}</span></div>
+      <div class="row-btns wrap" style="margin-top:10px">
+        <button class="btn small" id="btnPowerHigh">${esc(L("Высокая производительность", "High performance", "Höchstleistung", "Alto rendimiento"))}</button>
+        <button class="btn small" id="btnPowerBalanced">${esc(L("Сбалансированный", "Balanced", "Ausbalanciert", "Equilibrado"))}</button>
+        <button class="btn small" id="btnPowerRestore">${esc(L("Вернуть исходный план", "Restore original plan", "Ursprünglichen Plan wiederherstellen", "Restaurar plan original"))}</button>
+        <button class="btn small" id="btnFlushDns">${esc(L("Сбросить DNS", "Flush DNS", "DNS leeren", "Vaciar DNS"))}</button>
+        <button class="btn small danger" id="btnTurboRestore">${esc(L("Откатить TURBO-твики", "Undo TURBO tweaks", "TURBO-Tweaks zurücksetzen", "Revertir ajustes TURBO"))}</button>
+      </div>
+      ${optLog ? `<pre class="logbox small-box">${esc(optLog)}</pre>` : ""}
+    </div>
     <div class="grid-2 tools-grid">
       <div class="card">
         <div class="card-head"><h3>${esc(t("sh.title"))}</h3><div class="row-btns">
@@ -2490,6 +2697,43 @@ function bindTools() {
     } catch (e) { toast(String(e), "error"); }
   });
   $("#btnDataFolder")?.addEventListener("click", async () => { try { await invite("open_data_folder"); } catch { /* ignore */ } });
+  const runOpt = async (job: () => Promise<Any>, describe: (r: Any) => string) => {
+    if (busy) return;
+    busy = true;
+    try {
+      const res = await job();
+      optLog = describe(res || {});
+      toast(optLog, res && res.ok ? "ok" : "warn");
+      playCue(res && res.ok ? "ok" : "warn");
+      await loadPowerStatus();
+    } catch (e) {
+      optLog = String(e);
+      toast(optLog, "error");
+      playCue("error");
+    }
+    busy = false;
+    rerender();
+  };
+  $("#btnFreeMem")?.addEventListener("click", () => runOpt(() => invite("free_memory_cmd"), (r) =>
+    L(`Очищено процессов: ${r.trimmed ?? 0}, освобождено ~${r.freed_mb ?? 0} МБ`, `Trimmed ${r.trimmed ?? 0} processes, freed ~${r.freed_mb ?? 0} MB`, `${r.trimmed ?? 0} Prozesse bereinigt, ~${r.freed_mb ?? 0} MB freigegeben`, `Limpiados ${r.trimmed ?? 0} procesos, liberados ~${r.freed_mb ?? 0} MB`)));
+  $("#btnBoostPrio")?.addEventListener("click", () => runOpt(() => invite("boost_priority_cmd"), (r) =>
+    (r.count || 0) > 0
+      ? L(`Приоритет повышен: ${r.count} процесс(ов)`, `Priority boosted for ${r.count} process(es)`, `Priorität für ${r.count} Prozess(e) erhöht`, `Prioridad aumentada para ${r.count} proceso(s)`)
+      : L("Игра или раннер сейчас не запущены", "Game or runner is not running right now", "Spiel oder Runner läuft gerade nicht", "El juego o runner no está en ejecución")));
+  $("#btnPowerHigh")?.addEventListener("click", () => runOpt(() => invite("power_plan_set", { mode: "high" }), (r) =>
+    r.ok ? L(`План питания: высокая производительность`, `Power plan: high performance`, `Energieplan: Höchstleistung`, `Plan de energía: alto rendimiento`) : L("Не удалось сменить план питания", "Could not switch the power plan", "Energieplan konnte nicht gewechselt werden", "No se pudo cambiar el plan de energía")));
+  $("#btnPowerBalanced")?.addEventListener("click", () => runOpt(() => invite("power_plan_set", { mode: "balanced" }), (r) =>
+    r.ok ? L(`План питания: сбалансированный`, `Power plan: balanced`, `Energieplan: ausbalanciert`, `Plan de energía: equilibrado`) : L("Не удалось сменить план питания", "Could not switch the power plan", "Energieplan konnte nicht gewechselt werden", "No se pudo cambiar el plan de energía")));
+  $("#btnPowerRestore")?.addEventListener("click", () => runOpt(() => invite("power_plan_restore"), (r) =>
+    r.ok ? L("Исходный план питания восстановлен", "Original power plan restored", "Ursprünglicher Energieplan wiederhergestellt", "Plan de energía original restaurado")
+      : (r.error === "no_backup" ? L("Сохранённого плана питания нет", "No saved power plan backup", "Keine gespeicherte Sicherung vorhanden", "No hay copia guardada del plan") : L("Не удалось восстановить план", "Could not restore the plan", "Plan konnte nicht wiederhergestellt werden", "No se pudo restaurar el plan"))));
+  $("#btnFlushDns")?.addEventListener("click", () => runOpt(() => invite("flush_dns_cmd"), (r) =>
+    r.ok ? L("Кэш DNS очищен", "DNS cache flushed", "DNS-Cache geleert", "Caché DNS vaciada") : L("Не удалось очистить DNS", "Could not flush DNS", "DNS konnte nicht geleert werden", "No se pudo vaciar el DNS")));
+  $("#btnTurboRestore")?.addEventListener("click", () => runOpt(() => invite("turbo_restore_cmd"), (r) =>
+    r.ok ? L(`Откат TURBO: восстановлено ${r.restored ?? 0}, ошибок ${r.failed ?? 0}`, `TURBO rollback: restored ${r.restored ?? 0}, failed ${r.failed ?? 0}`, `TURBO-Rollback: ${r.restored ?? 0} wiederhergestellt, ${r.failed ?? 0} Fehler`, `Reversión TURBO: restaurados ${r.restored ?? 0}, errores ${r.failed ?? 0}`)
+      : (r.error === "no_backup" ? L("Бэкап TURBO не найден", "No TURBO backup found", "Keine TURBO-Sicherung gefunden", "No se encontró copia de TURBO") : L("Не удалось откатить TURBO", "Could not roll back TURBO", "TURBO konnte nicht zurückgesetzt werden", "No se pudo revertir TURBO"))));
+  $("#optToPresets")?.addEventListener("click", () => navigate("settings", "quick"));
+  $("#optToTweaks")?.addEventListener("click", () => navigate("tweaks"));
   bindExtraTools();
 }
 
@@ -2541,14 +2785,50 @@ function tweakName(tw: Any): string {
   return getLang() === "ru" ? (tw.ru || tw.en || "") : (tw.en || tw.ru || "");
 }
 
+function tweakImpact(tw: Any): string {
+  const i = String(tw.impact || "none");
+  return ["high", "medium", "low"].includes(i) ? i : "none";
+}
+function isRecommendedTweak(tw: Any): boolean {
+  const imp = tweakImpact(tw);
+  return (tw.risk || "safe") === "safe" && (imp === "high" || imp === "medium");
+}
+function impactLabel(imp: string): string {
+  if (imp === "high") return L("FPS ↑↑ высокое", "FPS ↑↑ high", "FPS ↑↑ hoch", "FPS ↑↑ alto");
+  if (imp === "medium") return L("FPS ↑ среднее", "FPS ↑ medium", "FPS ↑ mittel", "FPS ↑ medio");
+  if (imp === "low") return L("FPS ↑ низкое", "FPS ↑ low", "FPS ↑ gering", "FPS ↑ bajo");
+  return L("на FPS не влияет", "no FPS effect", "kein FPS-Effekt", "sin efecto en FPS");
+}
+function recommendedTweaks(): Any[] {
+  return tweaks.filter(isRecommendedTweak);
+}
+
 function filteredTweaks(): Any[] {
   const q = tweakQuery.trim().toLowerCase();
   return tweaks.filter((tw) => {
     if (tweakRisk !== "all" && tw.risk !== tweakRisk) return false;
+    if (tweakGroup !== "all" && (tw.group || "") !== tweakGroup) return false;
+    if (tweakFpsOnly && tweakImpact(tw) === "none") return false;
     if (!q) return true;
     const hay = [tw.ru, tw.en, tw.group, groupName(tw.group), tw.path, tw.name].join(" ").toLowerCase();
     return hay.includes(q);
   });
+}
+
+function updateTweakStatus() {
+  const cnt = $("#twCount");
+  if (cnt) {
+    const selected = selectedTweaks.size;
+    cnt.textContent = t("tw.count", { a: tweaks.length, b: filteredTweaks().length }) +
+      " · " + L(`выбрано: ${selected}`, `selected: ${selected}`, `ausgewählt: ${selected}`, `seleccionados: ${selected}`);
+  }
+  const applyBtn = $("#twApply");
+  if (applyBtn) {
+    const selected = selectedTweaks.size;
+    applyBtn.textContent = selected
+      ? L(`Применить выбранные (${selected})`, `Apply selected (${selected})`, `Ausgewählte anwenden (${selected})`, `Aplicar seleccionados (${selected})`)
+      : t("tw.apply");
+  }
 }
 
 function tweaksListHtml(): string {
@@ -2556,9 +2836,13 @@ function tweaksListHtml(): string {
   if (list.length === 0) return `<div class="hint">${esc(t("nothing_found"))}</div>`;
   return list.map((tw) => {
     const risk = tw.risk || "safe";
-    return `<label class="tw-row risk-${esc(risk)} ${selectedTweaks.has(tw.id) ? "sel" : ""}" title="${esc(tw.path + "\\" + tw.name + " = " + tw.value)}">
+    const reco = isRecommendedTweak(tw);
+    const imp = tweakImpact(tw);
+    const impBadge = imp === "none" ? "" : `<span class="tw-impact imp-${imp}" title="${esc(impactLabel(imp))}">${esc(imp === "high" ? "FPS ↑↑" : "FPS ↑")}</span>`;
+    return `<label class="tw-row risk-${esc(risk)} ${selectedTweaks.has(tw.id) ? "sel" : ""} ${reco ? "reco" : ""}" title="${esc(tw.path + "\\" + tw.name + " = " + tw.value)}">
       <input type="checkbox" data-tw="${esc(tw.id)}" ${selectedTweaks.has(tw.id) ? "checked" : ""}/>
-      <span class="tw-name">${esc(tweakName(tw))}</span>
+      <span class="tw-name">${reco ? `<span class="tw-star" title="${esc(L("Рекомендуется для FPS", "Recommended for FPS", "Für FPS empfohlen", "Recomendado para FPS"))}">${tbIcon("star")}</span> ` : ""}${esc(tweakName(tw))}</span>
+      ${impBadge}
       <span class="tw-group">${esc(groupName(tw.group || ""))}</span>
       <span class="tw-risk">${esc(t("tw.risk." + risk))}</span>
     </label>`;
@@ -2567,7 +2851,10 @@ function tweaksListHtml(): string {
 
 function renderTweaks(): string {
   const list = filteredTweaks();
+  const reco = recommendedTweaks();
   const riskOpts: [string, string][] = [["all", t("tw.risk.all")], ["safe", t("tw.risk.safe")], ["warn", t("tw.risk.warn")], ["danger", t("tw.risk.danger")]];
+  const groups = Array.from(new Set(tweaks.map((tw) => tw.group || "").filter(Boolean))).sort((a, b) => groupName(a).localeCompare(groupName(b)));
+  const groupOpts: [string, string][] = [["all", L("Все категории", "All categories", "Alle Kategorien", "Todas las categorías")], ...groups.map((g) => [g, groupName(g)] as [string, string])];
   const setupsHtml = setups.length === 0 ? `<div class="hint">${esc(t("tw.setup_none"))}</div>` : setups.map((s: Any) => {
     const name = typeof s === "string" ? s : s.file || s.name;
     return `<div class="row"><span class="row-name">${esc(name)}</span>
@@ -2576,10 +2863,37 @@ function renderTweaks(): string {
   }).join("");
   return `<section class="page">
     <div class="page-head"><div><h1 class="page-title">${esc(t("tw.title"))}</h1></div></div>
+    <div class="card tw-guide">
+      <div class="card-head"><h3>${esc(L("Как оптимизировать игру: 3 шага", "How to optimize your game: 3 steps", "So optimierst du dein Spiel: 3 Schritte", "Cómo optimizar tu juego: 3 pasos"))}</h3>
+        <div class="row-btns">
+          <button class="btn small primary" id="twReco">${tbIcon("star")} ${esc(L(`Выбрать рекомендуемые (${reco.length})`, `Select recommended (${reco.length})`, `Empfohlene wählen (${reco.length})`, `Seleccionar recomendados (${reco.length})`))}</button>
+          <button class="btn small" id="twClear">${esc(L("Снять выделение", "Clear selection", "Auswahl aufheben", "Limpiar selección"))}</button>
+          <button class="btn small" id="twToTools">${esc(L("Гид по оптимизации", "Optimization guide", "Optimierungsleitfaden", "Guía de optimización"))}</button>
+        </div>
+      </div>
+      <div class="opt-steps">
+        <div class="opt-step"><span class="opt-num">1</span><div><b>${esc(L("Выберите пресет настроек", "Pick a game profile", "Spielprofil wählen", "Elige un perfil de juego"))}</b><p>${esc(L("Не знаете, что выбрать? Откройте быстрые пресеты и нажмите «Автопилот настроек» — лаунчер сам подберёт Speed, Balance или Quality по видеокарте и ОЗУ.", "Not sure what to choose? Open Quick presets and press Auto-tune — it picks Speed, Balance or Quality from your GPU and RAM.", "Unsicher? Öffne Schnellprofile und drücke Auto-Tuning — es wählt Speed, Balance oder Quality anhand von GPU und RAM.", "¿No sabes qué elegir? Abre Ajustes rápidos y pulsa Ajuste automático: elige Speed, Balance o Quality según tu GPU y RAM."))}</p><button class="btn small" id="twToPresets">${esc(L("Открыть пресеты", "Open presets", "Profile öffnen", "Abrir ajustes"))}</button></div></div>
+        <div class="opt-step"><span class="opt-num">2</span><div><b>${esc(L("Примените безопасные игровые твики", "Apply safe gaming tweaks", "Sichere Gaming-Tweaks anwenden", "Aplica tweaks seguros para juegos"))}</b><p>${esc(L("Кнопка «Выбрать рекомендуемые» отмечает только безопасные твики с реальным влиянием на FPS (метка FPS ↑): Game DVR выключен, Game Mode включён, приоритет GPU и планирование игр повышены. Затем нажмите «Применить выбранные» — при необходимости всё откатывается кнопкой «Откатить».", "Select recommended picks only safe tweaks with real FPS impact (FPS ↑ badge): Game DVR off, Game Mode on, higher GPU priority and game scheduling. Then press Apply selected — Roll back restores everything if needed.", "Empfohlene wählen markiert nur sichere Tweaks mit echtem FPS-Effekt (FPS ↑-Marke): Game DVR aus, Game Mode an, höhere GPU-Priorität und Spielplanung. Danach Ausgewählte anwenden — Zurückrollen stellt alles wieder her.", "Seleccionar recomendados marca solo tweaks seguros con efecto real en FPS (marca FPS ↑): Game DVR apagado, Game Mode activado y mayor prioridad GPU y planificación de juegos. Después pulsa Aplicar seleccionados; Revertir restaura todo."))}</p></div></div>
+        <div class="opt-step"><span class="opt-num">3</span><div><b>${esc(L("Запустите игру и проверьте результат", "Launch the game and check the result", "Spiel starten und Ergebnis prüfen", "Inicia el juego y comprueba el resultado"))}</b><p>${esc(L("На главной нажмите ▶ или TURBO. TURBO применяет пресет, закрывает фоновые приложения, очищает память и поднимает приоритет игры. Если FPS всё ещё низкий — снизьте качество текстур или апскейлер.", "On Home press ▶ or TURBO. TURBO applies the preset, closes background apps, trims memory and boosts game priority. If FPS is still low — lower texture quality or the upscaler.", "Auf Home ▶ oder TURBO drücken. TURBO setzt das Profil, schließt Hintergrund-Apps, leert den Speicher und erhöht die Spielpriorität. Bei niedrigem FPS Texturen oder Upscaler senken.", "En Inicio pulsa ▶ o TURBO. TURBO aplica el perfil, cierra apps de fondo, libera memoria y sube la prioridad del juego. Si los FPS siguen bajos, baja texturas o el escalador."))}</p></div></div>
+      </div>
+      <div class="tw-legend">
+        <span><i class="lg-safe"></i>${esc(L("безопасно — можно откатить", "safe — reversible", "sicher — umkehrbar", "seguro — reversible"))}</span>
+        <span><i class="lg-warn"></i>${esc(L("с осторожностью — меняет поведение системы", "caution — changes system behavior", "vorsichtig — ändert Systemverhalten", "con cuidado — cambia el comportamiento"))}</span>
+        <span><i class="lg-danger"></i>${esc(L("опасно — отключает функции Windows, не включайте без необходимости", "dangerous — disables Windows features, avoid unless needed", "gefährlich — deaktiviert Windows-Funktionen, nur wenn nötig", "peligroso — desactiva funciones de Windows, evítalo salvo necesidad"))}</span>
+      </div>
+      <div class="tw-legend">
+        <span><span class="tw-impact imp-high">FPS ↑↑</span>${esc(L("реально влияет на FPS (высокое)", "real FPS impact (high)", "echter FPS-Effekt (hoch)", "impacto real en FPS (alto)"))}</span>
+        <span><span class="tw-impact imp-medium">FPS ↑</span>${esc(L("влияет на FPS (среднее)", "affects FPS (medium)", "beeinflusst FPS (mittel)", "afecta a los FPS (medio)"))}</span>
+        <span><span class="tw-impact imp-low">FPS ↑</span>${esc(L("небольшой эффект", "minor effect", "geringer Effekt", "efecto menor"))}</span>
+        <span>${esc(L("без метки — приватность, интерфейс и сеть, на FPS не влияют", "no badge — privacy, UI and network, no FPS effect", "ohne Markierung — Datenschutz, UI und Netzwerk, kein FPS-Effekt", "sin etiqueta — privacidad, interfaz y red, sin efecto en FPS"))}</span>
+      </div>
+    </div>
     <div class="card">
       <div class="tw-toolbar">
         <input class="input grow" id="twSearch" placeholder="${esc(t("tw.search"))}" value="${esc(tweakQuery)}"/>
-        <select class="input select" id="twRisk">${riskOpts.map(([v, l]) => `<option value="${v}" ${tweakRisk === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <select class="input select" id="twRisk" title="${esc(L("Фильтр по риску", "Risk filter", "Risikofilter", "Filtro de riesgo"))}">${riskOpts.map(([v, l]) => `<option value="${v}" ${tweakRisk === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <select class="input select" id="twGroup" title="${esc(L("Категория", "Category", "Kategorie", "Categoría"))}">${groupOpts.map(([v, l]) => `<option value="${esc(v)}" ${tweakGroup === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <label class="checkline tw-fps-only"><input type="checkbox" id="twFpsOnly" ${tweakFpsOnly ? "checked" : ""}/> <span>${esc(L("Только влияющие на FPS", "FPS-affecting only", "Nur FPS-relevante", "Solo los que afectan a FPS"))}</span></label>
         <button class="btn primary" id="twApply">${esc(t("tw.apply"))}</button>
         <button class="btn ghost" id="twRollback">${esc(t("tw.rollback"))}</button>
         <span class="hint" id="twCount">${esc(t("tw.count", { a: tweaks.length, b: list.length }))}</span>
@@ -2606,18 +2920,26 @@ function bindTweakList() {
       if (cb.checked) selectedTweaks.add(id); else selectedTweaks.delete(id);
       const row = cb.closest(".tw-row");
       row?.classList.toggle("sel", cb.checked);
+      updateTweakStatus();
     });
   });
-  const cnt = $("#twCount");
-  if (cnt) cnt.textContent = t("tw.count", { a: tweaks.length, b: filteredTweaks().length });
+  updateTweakStatus();
 }
 
 async function applySelectedTweaks(silent = false): Promise<boolean> {
   const ids = Array.from(selectedTweaks);
   if (ids.length === 0) { toast(t("tw.nothing"), "warn"); return false; }
   const danger = ids.filter((id) => tweakMap.get(id)?.risk === "danger").length;
+  const warn = ids.filter((id) => tweakMap.get(id)?.risk === "warn").length;
   if (danger > 0) {
     const ok = await confirmModal(t("tw.danger_confirm", { n: danger }));
+    if (!ok) return false;
+  } else if (warn > 0) {
+    const ok = await confirmModal(L(
+      `Выбрано ${warn} твик(ов) с пометкой «с осторожностью»: они меняют поведение системы. Продолжить? Всё можно откатить кнопкой «Откатить».`,
+      `${warn} selected tweak(s) are marked "caution": they change system behavior. Continue? Everything can be restored with Roll back.`,
+      `${warn} ausgewählte Tweaks sind mit „Vorsicht" markiert und ändern das Systemverhalten. Fortfahren? Alles lässt sich mit Zurückrollen wiederherstellen.`,
+      `${warn} tweak(s) seleccionados están marcados como "con cuidado" y cambian el comportamiento del sistema. ¿Continuar? Todo se puede revertir con Revertir.`));
     if (!ok) return false;
   }
   try {
@@ -2670,6 +2992,27 @@ function bindTweaks() {
     if (l) l.innerHTML = tweaksListHtml();
     bindTweakList();
   });
+  $("#twGroup")?.addEventListener("change", (e: Event) => {
+    tweakGroup = (e.target as HTMLSelectElement).value;
+    const l = $("#twList");
+    if (l) l.innerHTML = tweaksListHtml();
+    bindTweakList();
+  });
+  $("#twFpsOnly")?.addEventListener("change", (e: Event) => {
+    tweakFpsOnly = (e.target as HTMLInputElement).checked;
+    const l = $("#twList");
+    if (l) l.innerHTML = tweaksListHtml();
+    bindTweakList();
+  });
+  $("#twReco")?.addEventListener("click", () => {
+    const rec = recommendedTweaks();
+    rec.forEach((tw) => selectedTweaks.add(tw.id));
+    paint(false);
+    toast(L(`Отмечено рекомендуемых: ${rec.length}. Нажмите «Применить выбранные».`, `Selected recommended: ${rec.length}. Now press Apply selected.`, `Empfohlene markiert: ${rec.length}. Jetzt Ausgewählte anwenden drücken.`, `Recomendados marcados: ${rec.length}. Pulsa Aplicar seleccionados.`), "ok");
+  });
+  $("#twClear")?.addEventListener("click", () => { selectedTweaks.clear(); paint(false); });
+  $("#twToPresets")?.addEventListener("click", () => navigate("settings", "quick"));
+  $("#twToTools")?.addEventListener("click", () => navigate("tools"));
   $("#twApply")?.addEventListener("click", async () => { await applySelectedTweaks(false); });
   $("#twRollback")?.addEventListener("click", async () => {
     try {
@@ -3315,6 +3658,8 @@ function splashSet(key: string, pct: number) {
   if (s) s.textContent = t(key);
   const b = $("#splashProgress") as HTMLElement | null;
   if (b) b.style.width = `${pct}%`;
+  const p = $("#splashPct");
+  if (p) p.textContent = `${Math.round(pct)}%`;
 }
 function hideSplash() {
   const el = $("#splash");
@@ -3327,17 +3672,26 @@ function showFluxerModal() {
   const modal = $("#modal") as HTMLElement | null;
   const box = $("#modalBox") as HTMLElement | null;
   if (!modal || !box) return;
-  box.innerHTML = `<div class="tg-modal">
-    <div class="tg-icon"><img src="/media/fluxer.png" alt=""/></div>
-    <div class="tg-title">${esc(t("notify.fluxer_title"))}</div>
-    <div class="tg-text">${esc(t("notify.fluxer_text"))}</div>
-    <div class="modal-actions">
+  box.innerHTML = `<div class="st-modal st-modal-fluxer">
+    <button class="st-modal-x" id="fxClose" aria-label="${esc(t("notify.later"))}">${tbIcon("close")}</button>
+    <div class="st-modal-hero">
+      <div class="st-modal-icon fluxer"><img src="/media/fluxer.png" alt="" /></div>
+      <div class="st-modal-kicker">LARPX COMMUNITY</div>
+    </div>
+    <h2 class="st-modal-title">${esc(t("notify.fluxer_title"))}</h2>
+    <p class="st-modal-text">${esc(t("notify.fluxer_text"))}</p>
+    <div class="st-modal-invite">
+      <span>${esc(L("Приглашение", "Invite", "Einladung", "Invitación"))}</span>
+      <code>fluxer.gg/lwgea7Sl</code>
+    </div>
+    <div class="st-modal-actions">
       <button class="btn ghost" id="fxLater">${esc(t("notify.later"))}</button>
-      <button class="btn tg-go" id="fxGo">${esc(t("notify.fluxer_btn"))}</button>
+      <button class="btn primary" id="fxGo"><img class="st-btn-ic" src="/media/fluxer.png" alt="" /> ${esc(t("notify.fluxer_btn"))}</button>
     </div>
   </div>`;
   modal.classList.add("open");
   const close = () => { modal.classList.remove("open"); };
+  $("#fxClose")?.addEventListener("click", () => { playCue("click"); close(); });
   $("#fxLater")?.addEventListener("click", () => { playCue("click"); close(); });
   $("#fxGo")?.addEventListener("click", () => { openUrl(FLUXER_URL); playCue("ok"); close(); });
   modal.onclick = (e: MouseEvent) => { if (e.target === modal) close(); };
@@ -3361,20 +3715,38 @@ function showUpdateModal() {
   const modal = $("#modal") as HTMLElement | null;
   const box = $("#modalBox") as HTMLElement | null;
   if (!modal || !box) return;
-  const ver = updateInfo.latest || "";
-  box.innerHTML = `<div class="upd-modal">
-    <div class="upd-ic">⬆</div>
-    <div class="upd-title">${esc(L("Вышла новая версия", "New version available", "Neue Version verfügbar", "Nueva versión disponible"))} ${esc(ver)}</div>
-    <div class="upd-text">${esc(L("Чтобы играть и пользоваться ИИ без ошибок, обнови LarpX Next. Лаунчер скачает и установит обновление сам.", "Update LarpX Next so everything keeps working. The launcher will download and install the update automatically.", "Aktualisiere LarpX Next, damit alles funktioniert. Der Launcher lädt und installiert das Update selbst.", "Actualiza LarpX Next para que todo funcione. El launcher descargará e instalará la actualización solo."))}</div>
-    <div class="upd-bar"><i id="updBar"></i></div>
-    <div class="upd-status" id="updStatus">${esc(L("Текущая версия: ", "Current version: ", "Aktuelle Version: ", "Versión actual: "))}${esc(version)}</div>
-    <div class="modal-actions">
-      <button class="btn ghost" id="btnUpdateGithub">GitHub</button>
+  const ver = String(updateInfo.latest || "").replace(/^v/, "");
+  const notes = String(updateInfo.body || "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+  const notesShort = notes.length > 220 ? notes.slice(0, 220).replace(/\s+\S*$/, "") + "…" : notes;
+  box.innerHTML = `<div class="st-modal st-modal-update">
+    <button class="st-modal-x" id="updClose" aria-label="${esc(L("Закрыть", "Close", "Schließen", "Cerrar"))}">${tbIcon("close")}</button>
+    <div class="st-modal-hero">
+      <div class="st-modal-icon update">${tbIcon("arrowUp")}</div>
+      <div class="st-modal-kicker">LARPX NEXT · ${esc(L("ОБНОВЛЕНИЕ", "UPDATE", "UPDATE", "ACTUALIZACIÓN"))}</div>
+    </div>
+    <div class="st-upd-ver">
+      <span class="st-ver old">v${esc(version)}</span>
+      <span class="st-ver-arrow">→</span>
+      <span class="st-ver new">${ver ? "v" + esc(ver) : "new"}</span>
+    </div>
+    <h2 class="st-modal-title">${esc(L("Вышла новая версия", "New version available", "Neue Version verfügbar", "Nueva versión disponible"))}</h2>
+    <p class="st-modal-text">${esc(L("Чтобы играть и пользоваться ИИ без ошибок, обнови LarpX Next. Лаунчер скачает и установит обновление сам.", "Update LarpX Next so everything keeps working. The launcher will download and install the update automatically.", "Aktualisiere LarpX Next, damit alles funktioniert. Der Launcher lädt und installiert das Update selbst.", "Actualiza LarpX Next para que todo funcione. El launcher descargará e instalará la actualización solo."))}</p>
+    ${notesShort ? `<div class="st-upd-notes"><span>${esc(L("Что нового", "What's new", "Was ist neu", "Novedades"))}</span><p>${esc(notesShort)}</p></div>` : ""}
+    <div class="st-upd-progress" id="updProgress">
+      <div class="upd-bar"><i id="updBar"></i></div>
+      <div class="st-upd-row"><span class="upd-status" id="updStatus">${esc(L("Текущая версия: ", "Current version: ", "Aktuelle Version: ", "Versión actual: "))}${esc(version)}</span><b id="updPct"></b></div>
+    </div>
+    <div class="st-modal-actions">
+      <button class="btn ghost" id="btnUpdateGithub">${tbIcon("external")} ${esc(L("GitHub", "GitHub", "GitHub", "GitHub"))}</button>
+      <button class="btn ghost" id="updLater">${esc(L("Позже", "Later", "Später", "Más tarde"))}</button>
       <button class="btn primary" id="btnInstallUpdate">${esc(L("Обновить сейчас", "Update now", "Jetzt aktualisieren", "Actualizar ahora"))}</button>
     </div>
   </div>`;
   modal.classList.add("open");
-  modal.onclick = null;
+  const close = () => { modal.classList.remove("open"); };
+  modal.onclick = (e: MouseEvent) => { if (e.target === modal) close(); };
+  $("#updClose")?.addEventListener("click", () => { playCue("click"); close(); });
+  $("#updLater")?.addEventListener("click", () => { playCue("click"); close(); });
   $("#btnUpdateGithub")?.addEventListener("click", () => { if (updateInfo.url) openUrl(updateInfo.url); });
   $("#btnInstallUpdate")?.addEventListener("click", async () => {
     let url = updateInfo.asset || "";
@@ -3386,25 +3758,35 @@ function showUpdateModal() {
       const ver = tag.replace(/^v/, "");
       if (ver) url = `https://github.com/sunsetcomp/LarpX/releases/download/v${ver}/LarpXNext-${ver}-win64.zip`;
     }
-    const st = $("#updStatus"); const bar = $("#updBar");
+    const st = $("#updStatus"); const bar = $("#updBar"); const pctEl = $("#updPct"); const wrap = $("#updProgress");
+    const btn = $("#btnInstallUpdate") as HTMLButtonElement | null;
     if (!url) { if (st) st.textContent = L("Не найден файл обновления — открой GitHub.", "Update file not found — open GitHub.", "Update-Datei nicht gefunden — öffne GitHub.", "No se encontró el archivo — abre GitHub."); return; }
-    const btn = $("#btnInstallUpdate") as HTMLButtonElement | null; if (btn) btn.disabled = true;
+    if (btn) { btn.disabled = true; btn.textContent = L("Загрузка…", "Downloading…", "Lade…", "Descargando…"); }
+    wrap?.classList.remove("done", "error");
+    wrap?.classList.add("installing");
+    const setPct = (v: number) => { if (bar) (bar as HTMLElement).style.width = v + "%"; if (pctEl) pctEl.textContent = v > 0 ? v + "%" : ""; };
     if (st) st.textContent = L("Скачиваю обновление…", "Downloading update…", "Lade Update herunter…", "Descargando actualización…");
-    let pct = 8; const iv = setInterval(() => { pct = Math.min(90, pct + 4); if (bar) (bar as HTMLElement).style.width = pct + "%"; }, 900);
+    let pct = 6; setPct(pct); const iv = setInterval(() => { pct = Math.min(90, pct + 4); setPct(pct); }, 900);
     try {
       const res: Any = await invite("install_update", { url });
       clearInterval(iv);
       if (res && res.ok) {
-        if (bar) (bar as HTMLElement).style.width = "100%";
+        setPct(100);
+        wrap?.classList.remove("installing"); wrap?.classList.add("done");
         if (st) st.textContent = L("Устанавливаю и перезапускаю…", "Installing and restarting…", "Installiere und starte neu…", "Instalando y reiniciando…");
+        if (btn) btn.textContent = L("Готово", "Done", "Fertig", "Listo");
       } else {
+        wrap?.classList.remove("installing"); wrap?.classList.add("error");
         if (st) st.textContent = L("Ошибка: ", "Error: ", "Fehler: ", "Error: ") + String(res && res.error ? res.error : "?");
-        if (btn) btn.disabled = false;
+        if (pctEl) pctEl.textContent = "";
+        if (btn) { btn.disabled = false; btn.textContent = L("Повторить", "Retry", "Erneut", "Reintentar"); }
       }
     } catch (e) {
       clearInterval(iv);
+      wrap?.classList.remove("installing"); wrap?.classList.add("error");
       if (st) st.textContent = L("Ошибка: ", "Error: ", "Fehler: ", "Error: ") + String(e);
-      if (btn) btn.disabled = false;
+      if (pctEl) pctEl.textContent = "";
+      if (btn) { btn.disabled = false; btn.textContent = L("Повторить", "Retry", "Erneut", "Reintentar"); }
     }
   });
 }
@@ -3887,7 +4269,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   }).join("");
   const picker = ucReactPicker === m.id ? `<div class="uc-picker">${UC_EMOJI.map((e) => `<button class="uc-pick-e" data-uc-react="${esc(m.id)}" data-emoji="${e}">${e}</button>`).join("")}</div>` : "";
   const banned = ucIsBanned(m.uid, m.nick);
-  const admin = ownView ? `<button class="uc-act" data-uc-del="${esc(m.id)}" title="${esc(L("Удалить", "Delete", "Löschen", "Eliminar"))}">🗑</button>${m.role === "owner" ? "" : (banned ? `<button class="uc-act" data-uc-unban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}">✅</button>` : `<button class="uc-act" data-uc-ban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="${esc(L("Забанить", "Ban", "Bannen", "Banear"))}">🚫</button>`)}` : "";
+  const admin = ownView ? `<button class="uc-act" data-uc-del="${esc(m.id)}" title="${esc(L("Удалить", "Delete", "Löschen", "Eliminar"))}">${tbIcon("trash")}</button>${m.role === "owner" ? "" : (banned ? `<button class="uc-act" data-uc-unban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}">${tbIcon("check")}</button>` : `<button class="uc-act" data-uc-ban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="${esc(L("Забанить", "Ban", "Bannen", "Banear"))}">${tbIcon("ban")}</button>`)}` : "";
   return `<div class="uc-row ${mine ? "mine" : "other"} ${first ? "first" : "cont"} ${isOwnerMsg ? "owner" : ""}">
     ${mine ? "" : (first ? `<div class="uc-av" data-uc-profile="${esc(m.uid)}">${esc(m.av || "👤")}</div>` : `<div class="uc-av-sp"></div>`)}
     <div class="uc-bubble-wrap">
@@ -3900,7 +4282,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
       </div>
       <div class="uc-hover">
         <button class="uc-act" data-uc-pick="${esc(m.id)}" title="${esc(L("Реакция", "React", "Reaktion", "Reaccionar"))}">😊</button>
-        <button class="uc-act" data-uc-reply="${esc(m.id)}" title="${esc(L("Ответить", "Reply", "Antworten", "Responder"))}">↩</button>
+        <button class="uc-act" data-uc-reply="${esc(m.id)}" title="${esc(L("Ответить", "Reply", "Antworten", "Responder"))}">${tbIcon("reply")}</button>
         ${admin}
       </div>
       ${picker}
@@ -3980,7 +4362,7 @@ function uchatRenderAdmin(): void {
   if (!uchatOwner()) { el.innerHTML = ""; return; }
   const bans: any[] = uchatData.banned || [];
   const banLabel = (b: any) => b.nick || String(b.uid || "").slice(0, 8) || "?";
-  el.innerHTML = `<div class="card uc-admin"><button class="uc-admin-toggle" id="ucAdminToggle"><span>🛡 ${esc(L("Админ-панель", "Admin panel", "Admin-Panel", "Panel de admin"))}${bans.length ? ` · ${bans.length}` : ""}</span><span>${uchatAdminOpen ? "▾" : "▸"}</span></button>${uchatAdminOpen ? `<div class="uc-admin-body"><div class="uc-admin-hint">${esc(L("Забанить: наведи курсор на сообщение и нажми 🚫 или открой профиль по клику на ник. Разбанить можно здесь или в профиле.", "To ban someone, hover over their message and click 🚫, or open their profile by clicking the nickname. You can unban here or in the profile.", "Bannen: Maus über die Nachricht und 🚫 anklicken oder das Profil per Klick auf den Nick öffnen. Entbannen hier oder im Profil.", "Para banear: pasa el cursor sobre el mensaje y pulsa 🚫 o abre el perfil haciendo clic en el apodo. Desbanear aquí o en el perfil."))}</div><div class="row-btns"><input class="input" id="ucBanNick" maxlength="20" placeholder="${esc(L("Забанить по нику…", "Ban by nickname…", "Nach Nickname bannen…", "Banear por apodo…"))}"/><button class="btn small ghost" id="ucBanBtn">🚫 ${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button></div><div class="row-btns"><button class="btn small" id="ucToggleClose">${uchatData.closed ? esc(L("Открыть чат", "Open chat", "Chat öffnen", "Abrir chat")) : esc(L("Закрыть чат", "Close chat", "Chat schließen", "Cerrar chat"))}</button><input class="input" id="ucAnnInput" placeholder="${esc(L("Текст объявления…", "Announcement text…", "Ankündigungstext…", "Texto del anuncio…"))}" value="${esc(uchatAnnDraft || uchatData.ann || "")}"/><button class="btn small primary" id="ucAnnBtn">📢 ${esc(L("Объявить", "Announce", "Ankündigen", "Anunciar"))}</button></div>${bans.length ? `<div class="uc-bans">${bans.map((b: any) => `<span class="uc-ban-chip">${esc(banLabel(b))} <button class="uc-x" data-uc-unban="${esc(b.uid || "")}" data-nick="${esc(b.nick || "")}" title="${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}">✕</button></span>`).join("")}</div>` : ""}</div>` : ""}</div>`;
+  el.innerHTML = `<div class="card uc-admin"><button class="uc-admin-toggle" id="ucAdminToggle"><span>${tbIcon("shield")} ${esc(L("Админ-панель", "Admin panel", "Admin-Panel", "Panel de admin"))}${bans.length ? ` · ${bans.length}` : ""}</span><span>${uchatAdminOpen ? "▾" : "▸"}</span></button>${uchatAdminOpen ? `<div class="uc-admin-body"><div class="uc-admin-hint">${esc(L("Забанить: наведи курсор на сообщение и нажми 🚫 или открой профиль по клику на ник. Разбанить можно здесь или в профиле.", "To ban someone, hover over their message and click 🚫, or open their profile by clicking the nickname. You can unban here or in the profile.", "Bannen: Maus über die Nachricht und 🚫 anklicken oder das Profil per Klick auf den Nick öffnen. Entbannen hier oder im Profil.", "Para banear: pasa el cursor sobre el mensaje y pulsa 🚫 o abre el perfil haciendo clic en el apodo. Desbanear aquí o en el perfil."))}</div><div class="row-btns"><input class="input" id="ucBanNick" maxlength="20" placeholder="${esc(L("Забанить по нику…", "Ban by nickname…", "Nach Nickname bannen…", "Banear por apodo…"))}"/><button class="btn small ghost" id="ucBanBtn">${tbIcon("ban")} ${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button></div><div class="row-btns"><button class="btn small" id="ucToggleClose">${uchatData.closed ? esc(L("Открыть чат", "Open chat", "Chat öffnen", "Abrir chat")) : esc(L("Закрыть чат", "Close chat", "Chat schließen", "Cerrar chat"))}</button><input class="input" id="ucAnnInput" placeholder="${esc(L("Текст объявления…", "Announcement text…", "Ankündigungstext…", "Texto del anuncio…"))}" value="${esc(uchatAnnDraft || uchatData.ann || "")}"/><button class="btn small primary" id="ucAnnBtn">${tbIcon("send")} ${esc(L("Объявить", "Announce", "Ankündigen", "Anunciar"))}</button></div>${bans.length ? `<div class="uc-bans">${bans.map((b: any) => `<span class="uc-ban-chip">${esc(banLabel(b))} <button class="uc-x" data-uc-unban="${esc(b.uid || "")}" data-nick="${esc(b.nick || "")}" title="${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}">✕</button></span>`).join("")}</div>` : ""}</div>` : ""}</div>`;
   $("#ucAdminToggle")?.addEventListener("click", () => { uchatAdminOpen = !uchatAdminOpen; if (uchatAdminOpen) uchatAnnDraft = uchatData.ann || ""; uchatRenderAdmin(); });
   $("#ucAnnInput")?.addEventListener("input", (e: Event) => { uchatAnnDraft = (e.target as HTMLInputElement).value; });
   $("#ucToggleClose")?.addEventListener("click", async () => { await uchatMutate((d) => { d.closed = !d.closed; }); });
@@ -4025,9 +4407,9 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
   const me = uchatMe();
   const chat = `<div class="card uc-card">
     <div class="uc-head">
-      <div class="uc-chat-av">💬</div>
+      <div class="uc-chat-av">${stIcon("uchat")}</div>
       <div class="uc-head-info"><div class="uc-head-title">${esc(L("Общий чат", "General chat", "Allgemeiner Chat", "Chat general"))}</div><div class="uc-head-sub" id="ucTop"></div></div>
-      <div class="uc-head-actions"><button class="uc-icon-btn" id="ucRefresh" title="${esc(t("refresh"))}">⟳</button></div>
+      <div class="uc-head-actions"><button class="uc-icon-btn" id="ucRefresh" title="${esc(t("refresh"))}">${tbIcon("refresh")}</button></div>
     </div>
     <div id="ucBanner"></div>
     <div id="ucHub"></div>
@@ -4036,7 +4418,7 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
     <div id="ucReplyBar"></div>
     <div class="uc-composer">
       <textarea class="chat-input" id="ucInput" rows="1" maxlength="500" placeholder="${esc(L("Написать сообщение…", "Write a message…", "Nachricht schreiben…", "Escribir mensaje…"))}"></textarea>
-      <button class="btn primary uc-send" id="ucSend" title="${esc(t("chat.send"))}">➤</button>
+      <button class="btn primary uc-send" id="ucSend" title="${esc(t("chat.send"))}">${tbIcon("send")}</button>
     </div>
   </div>`;
   return `<section class="page uchat-page"><div class="uc-shell">${me ? chat : uchatSetupHtml()}${me ? `<div id="ucProfile"></div>` : ""}</div>${me ? `<div id="ucAdmin"></div>` : ""}</section>`;
@@ -4141,16 +4523,20 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
 // ---------- boot ----------
 async function boot() {
   try {
+    document.documentElement.dataset.design = localStorage.getItem("larpx.skin") || "larpx";
+  } catch { /* ignore */ }
+  try {
     const savedLang = localStorage.getItem("larpx.lang");
     if (savedLang) setLang(savedLang);
   } catch { /* ignore */ }
-  splashSet("splash.loading", 8);
-  await sleep(50);
+  splashSet("splash.loading", 6);
+  await sleep(40);
   // show window early so the splash is visible while data is loading
   try { await invoke("ui_ready"); } catch { /* ignore */ }
   const t0 = Date.now();
-  splashSet("splash.runners", 24);
-  await sleep(60);
+  await sleep(120);
+  splashSet("splash.runners", 22);
+  await sleep(120);
   try {
     const data = await invite("bootstrap");
     version = data.version || VERSION_FALLBACK;
@@ -4168,18 +4554,18 @@ async function boot() {
   } catch (e) {
     console.error("bootstrap failed", e);
   }
-  splashSet("splash.game", 60);
-  await sleep(70);
-  splashSet("splash.profile", 82);
+  splashSet("splash.game", 58);
+  await sleep(140);
+  splashSet("splash.profile", 80);
   overlayVisible = !!cfg.overlay;
   try { ownerPc = !!(await invite("is_owner_pc")); } catch { ownerPc = false; }
   uchatLoadCache();
   await pollSystem();
   buildShell();
   booted = true;
-  await navigate("home");
   splashSet("splash.ready", 100);
-  const wait = Math.max(0, 1100 - (Date.now() - t0));
+  await navigate("home");
+  const wait = Math.max(0, 1900 - (Date.now() - t0));
   if (wait > 0) await sleep(wait);
   hideSplash();
   if (overlayVisible) { try { await invite("overlay_toggle", { show: true }); } catch { /* ignore */ } }

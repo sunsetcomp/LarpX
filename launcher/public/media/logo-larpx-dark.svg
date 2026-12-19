@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 104" width="240" height="104" role="img" aria-label="LarpX">
+  <defs>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2027"/>
+      <stop offset="0.5" stop-color="#2f3641"/>
+      <stop offset="1" stop-color="#20242c"/>
+    </linearGradient>
+    <linearGradient id="xblade" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#39424f"/>
+      <stop offset="0.45" stop-color="#b6c4d6"/>
+      <stop offset="1" stop-color="#5d6a7e"/>
+    </linearGradient>
+    <radialGradient id="spark" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#e6eef9"/>
+      <stop offset="0.5" stop-color="#cdd9e8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#cdd9e8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  
+  <text x="0" y="78" font-family="'Bahnschrift SemiBold Condensed','Bahnschrift','DIN Alternate','Segoe UI',sans-serif" font-size="80" font-weight="600" letter-spacing="0.5" textLength="150" lengthAdjust="spacingAndGlyphs" fill="url(#ink)">Larp</text>
+  <g transform="translate(164 8) scale(1.02)">
+    <polygon points="4.0,5.6 10.5,14.9 17.1,24.1 23.6,33.3 30.1,42.6 35.1,52.7 40.1,62.9 45.2,73.0 50.2,83.2 63.8,74.8 57.1,65.7 50.4,56.6 43.6,47.5 36.9,38.4 31.7,28.4 26.4,18.4 21.2,8.4 16.0,-1.6" fill="url(#xblade)"/>
+    <polygon points="50.4,-2.2 44.5,7.0 38.6,16.2 32.7,25.4 26.8,34.6 20.8,43.7 14.8,52.9 8.8,62.0 2.8,71.1 5.2,72.9 12.2,64.5 19.2,56.1 26.2,47.8 33.2,39.4 40.3,31.1 47.4,22.8 54.5,14.5 61.6,6.2" fill="url(#xblade)" opacity="0.96"/>
+  </g>
+  <g fill="url(#spark)">
+    <circle cx="225" cy="26" r="3.2"/><circle cx="235" cy="44" r="2.2"/><circle cx="215" cy="52" r="2"/><circle cx="228" cy="66" r="2.6"/>
+    <circle cx="204" cy="88" r="1.8"/><circle cx="236" cy="18" r="1.6"/>
+  </g>
+</svg>

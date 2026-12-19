@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96">
+  <defs>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%23f4f7fb"/><stop offset="0.5" stop-color="%23c2ccda"/><stop offset="1" stop-color="%2397a4b6"/></linearGradient>
+    <linearGradient id="x" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="%23eef3f9"/><stop offset="0.5" stop-color="%23aab8cb"/><stop offset="1" stop-color="%236f7d92"/></linearGradient>
+  </defs>
+  <rect width="420" height="96" fill="#14161b"/>
+  <text x="0" y="64" font-family="'Bahnschrift','Segoe UI Semibold','Segoe UI',sans-serif" font-size="64" font-weight="600" letter-spacing="1" fill="url(#ink)">Larp</text>
+<g fill="url(#x)"><path d="M96 8 H120 L132 24 H108 Z"/><path d="M372 8 L398 8 L352 62 H326 Z"/><path d="M338 28 H362 L372 42 H348 Z"/><path d="M372 42 L396 68 H370 Z"/><path d="M352 42 L378 68 H352 Z"/></g><rect x="388" y="4" width="6" height="6" fill="#9aa6b6"/><rect x="402" y="14" width="4" height="4" fill="#8d99a9"/><rect x="396" y="28" width="5" height="5" fill="#c2ccda"/>
+</svg>

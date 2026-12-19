@@ -348,6 +348,17 @@ const D: [string, string, string, string, string, string][] = [
   ["set.pal_acc", "Акцент", "Accent", "", "Akzent", "Acento"],
   ["set.pal_acc2", "Второй акцент", "Secondary accent", "", "Zweiter Akzent", "Segundo acento"],
   ["set.pal_bg", "Фон", "Background", "", "Hintergrund", "Fondo"],
+  ["set.x.draw_scale", "Масштаб отрисовки (draw scale)", "Render scale (draw scale)", "Масштаб відмалювання (draw scale)", "Render-Skalierung (Draw Scale)", "Escala de render (draw scale)"],
+  ["set.x.crowd", "Плотность пешеходов", "Pedestrian density", "Щільність перехожих", "Fußgängerdichte", "Densidad de peatones"],
+  ["set.x.traffic", "Плотность транспорта", "Traffic density", "Щільність транспорту", "Verkehrsdichte", "Densidad de tráfico"],
+  ["set.x.mblur", "Размытие в движении", "Motion blur", "Розмиття в русі", "Bewegungsunschärfe", "Desenfoque de movimiento"],
+  ["set.x.dof", "Глубина резкости (DoF)", "Depth of field", "Глибина різкості (DoF)", "Tiefenunschärfe", "Profundidad de campo"],
+  ["set.x.vignette", "Виньетка", "Vignette", "Віньєтка", "Vignette", "Viñeta"],
+  ["set.x.heathaze", "Тепловое искажение", "Heat haze", "Теплове викривлення", "Hitzeflimmern", "Ondulación por calor"],
+  ["set.x.darkedges", "Тёмные края экрана", "Dark screen edges", "Темні краї екрана", "Dunkle Bildränder", "Bordes oscuros"],
+  ["set.x.aimvig", "Виньетка при прицеливании", "Aim/speed vignette", "Віньєтка при прицілюванні", "Ziel-/Geschwindigkeitsvignette", "Viñeta al apuntar"],
+  ["set.x.rt", "Трассировка лучей (RT)", "Ray tracing (RT)", "Трасування променів (RT)", "Raytracing (RT)", "Ray tracing (RT)"],
+  ["set.x.vsync", "Вертикальная синхронизация (V-Sync)", "V-Sync", "Вертикальна синхронізація (V-Sync)", "V-Sync", "V-Sync"],
 ];
 
 const maps: Record<string, Record<string, string>> = {};

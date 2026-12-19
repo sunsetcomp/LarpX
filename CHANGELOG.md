@@ -1,5 +1,38 @@
 ﻿# Changelog
 
+## 4.2.0 — 19.12.2026
+
+- **Studio interface redesign** — the default LarpX design is rebuilt from scratch: quiet charcoal surfaces, warm accent, thin rules, no gradients/glows. Sidebar with the new **LarpX wordmark (large metallic X with sparkles)**, section labels and line icons; a clean “Grand Theft Auto VI” home with three metric cards (FPS cap, upscaler, VRAM budget), quick settings with plain-language descriptions and segmented controls, compact runner list, a compact bottom action bar (status + TURBO + Launch), and consistent restyling for Settings, Tools, Tweaks, Runners, chat and news. The theme is brought a little closer to VODKA: dark blue-charcoal base with subtle star dust, outlined active nav item, purple Fluxer tile and compact shortcuts card. The old VODKA/Americas skins remain available in Settings → Interface.
+- **New boot splash** — dark backdrop with subtle glow and star dust, the LarpX wordmark, version, thin accent progress bar with live percentage and step status; each boot stage now animates smoothly before the window fades into the launcher. New standalone logos: `media/logo-larpx.svg`, `media/logo-larpx-mark.svg`, `media/logo-larpx-dark.svg`.
+- **Icons & motion pass** — titlebar (theme, sound, video, overlay, window controls), settings tabs, chat header/actions, tweaks and quick actions now use a consistent set of crisp line icons instead of emoji/glyphs. Added calm, staggered page entrance, button press feedback, runner hover, live status pulse, modal/toast transitions, overlay entrance, splash logo reveal, progress shimmer and slow star-dust drift; quick-setting changes no longer replay the page entrance animation. Hero shortcuts shortened so the home screen fits cleanly above the action bar.
+- **Game overlay redesigned** — compact vertical glass panel (368×456) with the LarpX avatar (same as the exe icon): big GPU load with a live graph (average/peak/lowest), a plain-language bottleneck verdict (GPU / CPU / balanced), rows for GPU, CPU, VRAM, RAM and temperature, and a footer with GPU name, power draw and core clock. `nvidia-smi` now also reads memory utilization, power, fan and clocks (fixed temperature index). Removed the noisy neon border, tiny tiles and unused elements.
+
+- **Optimization center (Tools → Optimization)**:
+  - **Free memory** — trims working sets of safe background apps and the launcher itself, reports trimmed processes and freed RAM.
+  - **Boost priority** — manually raises the game and runner processes to High priority; the same watcher now tracks the game for up to 90 seconds after launch so priority is applied even when the game process starts later.
+  - **Power plans** — switch between High performance and Balanced, saves the original plan GUID to `data/power-plan-backup.txt`, and restores it with one click.
+  - **Flush DNS** — clears the Windows DNS cache from the app.
+  - **Undo TURBO tweaks** — restores the original registry values saved in `data/backup/turbo-backup.json`; the backup is kept if any value could not be restored.
+- **Settings now actually change the game (real FPS impact)**:
+  - For **VODKA**, the profile is written into the runner's real `settings.ini` (auto-detected from VODKA's data dir in `%APPDATA%` — previously it was never written there), `options.ini`, and `launcher-config.json` (`console`, `resolution`, `streamBudget`, `rt`, `vsync`; the original config is backed up once as `launcher-config.json.larpx-original`).
+  - `settings.ini` receives `frame_rate`, `desired_fps`, `upscaler`, `upscaler_mode`, `frame_generation`, `frame_generator`, `reflex`, `texture_detail` and all graphics extras (`draw_scale`, `crowd_density`, `traffic_density`, shadows, GI, lighting, reflections, particles, volumetrics, water, BVH, texture quality, vehicle HD/LOD, etc.).
+  - **Quick presets and Auto-tune** now set those graphics extras as well (MAX FPS: 75% draw scale, low effects, RT off; BALANCE: 85%; QUALITY: 100%), so every preset has a real effect on performance.
+  - New Extra settings: render scale, pedestrian/traffic density, motion blur, DoF, vignette, heat haze, dark edges, aim vignette, and (for VODKA) Ray Tracing and V-Sync.
+  - Resolution is now applied in VODKA's `launcher-config.json`; the UI explains that Larp/CNF use the in-game F10 menu.
+  - TURBO applies the full speed profile including graphics extras, 10 registry tweaks, switches the power plan to High performance, turns VODKA RT off, trims memory and boosts priority; **Undo TURBO** now also restores the original VODKA RT setting and the previous power plan.
+- **Honest FPS labels for tweaks**: every tweak has an `impact` mark (high/medium/low/none); the Tweaks page shows `FPS ↑↑` / `FPS ↑` badges, has a “FPS-affecting only” filter, and “Select recommended (19)” picks only safe tweaks with real FPS impact. Removed two ineffective power-plan registry tweaks (`tw106`, `tw206`).
+- **Clear optimization guide** — Tools → Optimization now shows four plain-language steps (game profile → TURBO → power/memory/priority → tweaks) with shortcut buttons; the Tweaks page opens with a 3-step “How to optimize your game” card, a one-click **Select recommended (35 safe Gaming tweaks)** button, risk legend, category filter, selected counter, and a confirmation before applying “caution” tweaks. Home has a direct “How to optimize the game? 3-step guide →” link, and Quick presets explains Auto-tune.
+- **Auto memory cleanup before launch** — new Settings → Behavior toggle (`auto_trim`) trims safe background working sets before starting the game.
+- **Bug fixes**:
+  - Fixed **launch priority for VODKA** — the `turbo` flag was ignored in the VODKA launch branch; priority is now applied for VODKA, Larp and direct launches via the delayed watcher.
+  - Fixed **custom and Ember themes resetting to Vice after restart** — `state.rs` now accepts all five theme values (`vice`, `ember`, `violet`, `ice`, `custom`).
+  - **TURBO rollback** is now actually available; previously `turbo-backup.json` was written but never restored.
+  - TURBO now also trims safe background working sets and reports it in the toast summary.
+  - **Tweak backup no longer overwritten** on repeated applies — the original registry value is preserved until a successful rollback; rollback keeps the backup file if some values failed.
+  - **Tweak/setup safety** — registry name lookup no longer panics on non-ASCII names; setup file names are validated against path traversal in `setup_apply`/`setup_delete`.
+  - **Close selected processes** now counts only processes that were actually terminated and never targets the launcher itself.
+- Version **4.2.0**; TypeScript typecheck, i18n check and Rust tests (20 tests) pass.
+
 ## 4.1.1 — 18.12.2026
 
 - **Extra modules fixes**:

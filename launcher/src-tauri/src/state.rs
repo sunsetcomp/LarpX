@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "4.1.1";
+pub const APP_VERSION: &str = "4.2.0";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
@@ -27,6 +27,7 @@ pub struct UiConfig {
     pub overlay: bool,
     pub overlay_autostart: bool,
     pub launch_priority: bool,
+    pub auto_trim: bool,
     pub ai_provider: String,
     pub telemetry: bool,
     pub skin: String,
@@ -49,6 +50,7 @@ impl Default for UiConfig {
             overlay: false,
             overlay_autostart: true,
             launch_priority: false,
+            auto_trim: false,
             ai_provider: "auto".into(),
             telemetry: true,
             skin: "larpx".into(),
@@ -93,7 +95,7 @@ impl AppState {
             cfg.lang = "en".into();
             cfg.lang_migrated = true;
         }
-        if !["vice", "violet", "ice"].contains(&cfg.theme.as_str()) {
+        if !["vice", "ember", "violet", "ice", "custom"].contains(&cfg.theme.as_str()) {
             cfg.theme = "vice".into();
         }
         if !["s", "x"].contains(&cfg.profile.as_str()) {

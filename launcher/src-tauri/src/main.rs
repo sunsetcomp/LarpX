@@ -35,7 +35,7 @@ fn overlay_toggle(app: tauri::AppHandle, state: tauri::State<'_, AppState>, show
             if let Ok(Some(m)) = w.primary_monitor() {
                 let size = m.size();
                 let scale = m.scale_factor();
-                let x = size.width as i32 - (450.0 * scale) as i32;
+                let x = size.width as i32 - (384.0 * scale) as i32;
                 let y = (24.0 * scale) as i32;
                 let _ = w.set_position(tauri::PhysicalPosition::new(x.max(0), y.max(0)));
             }
@@ -315,6 +315,7 @@ fn save_settings(state: tauri::State<'_, AppState>, patch: Value) -> Value {
         if let Some(v) = patch["overlay"].as_bool() { c.overlay = v; }
         if let Some(v) = patch["overlay_autostart"].as_bool() { c.overlay_autostart = v; }
         if let Some(v) = patch["launch_priority"].as_bool() { c.launch_priority = v; }
+        if let Some(v) = patch["auto_trim"].as_bool() { c.auto_trim = v; }
         if let Some(v) = patch["telemetry"].as_bool() { c.telemetry = v; }
         if let Some(v) = patch["skin"].as_str() {
             if ["larpx", "vodka", "americas"].contains(&v) { c.skin = v.to_string(); }
@@ -347,7 +348,7 @@ fn main() {
         .setup(|app| {
             let _ = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
                 .title("LarpX Overlay")
-                .inner_size(430.0, 190.0)
+                .inner_size(368.0, 456.0)
                 .decorations(false)
                 .transparent(true)
                 .always_on_top(true)
@@ -404,6 +405,13 @@ fn main() {
             sys::close_pids,
             sys::vodka_rt_off_cmd,
             sys::turbo_cmd,
+            sys::free_memory_cmd,
+            sys::boost_priority_cmd,
+            sys::power_plan_status,
+            sys::power_plan_set,
+            sys::power_plan_restore,
+            sys::flush_dns_cmd,
+            sys::turbo_restore_cmd,
             // tweaks & setups
             tweaks::get_tweaks,
             tweaks::apply_tweaks,

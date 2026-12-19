@@ -361,11 +361,112 @@ pub fn profile_dir(runtime: &str) -> Option<PathBuf> {
     None
 }
 
+pub(crate) fn vodka_config_path(runtime: &str) -> PathBuf {
+    let local = Path::new(runtime).join("launcher-config.json");
+    if local.exists() {
+        return local;
+    }
+    let appdata = std::env::var("APPDATA").unwrap_or_default();
+    Path::new(&appdata).join("app.skuza.vodka").join("launcher-config.json")
+}
+
+fn newest_settings_ini(dir: &Path, depth: usize) -> Option<PathBuf> {
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    fn walk(dir: &Path, depth: usize, best: &mut Option<(std::time::SystemTime, PathBuf)>) {
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth > 0 {
+                    walk(&p, depth - 1, best);
+                }
+                continue;
+            }
+            let is_settings = p
+                .file_name()
+                .and_then(|s| s.to_str())
+                .map(|n| n.eq_ignore_ascii_case("settings.ini"))
+                .unwrap_or(false);
+            if !is_settings {
+                continue;
+            }
+            let Ok(md) = e.metadata() else { continue };
+            let t = md.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            if best.as_ref().map(|(bt, _)| t > *bt).unwrap_or(true) {
+                *best = Some((t, p));
+            }
+        }
+    }
+    walk(dir, depth, &mut best);
+    best.map(|(_, p)| p)
+}
+
+fn vodka_settings_ini(runtime: &str) -> Option<PathBuf> {
+    let cfg = vodka_config_path(runtime);
+    if let Ok(txt) = fs::read_to_string(&cfg) {
+        if let Ok(j) = serde_json::from_str::<Value>(&txt) {
+            if let Some(d) = j["paths"]["dataDir"].as_str() {
+                let dir = PathBuf::from(d);
+                if dir.is_dir() {
+                    if let Some(p) = newest_settings_ini(&dir, 2) {
+                        return Some(p);
+                    }
+                }
+            }
+        }
+    }
+    let local_data = Path::new(runtime).join("data");
+    if local_data.is_dir() {
+        if let Some(p) = newest_settings_ini(&local_data, 2) {
+            return Some(p);
+        }
+    }
+    let appdata = std::env::var("APPDATA").unwrap_or_default();
+    let root = Path::new(&appdata).join("app.skuza.vodka").join("data");
+    if let Ok(rd) = fs::read_dir(&root) {
+        for e in rd.flatten() {
+            let d = e.path();
+            let storage = d.join("storage").join("settings");
+            if storage.is_dir() {
+                if let Some(p) = newest_settings_ini(&storage, 2) {
+                    return Some(p);
+                }
+            }
+            let direct = d.join("settings.ini");
+            if direct.exists() {
+                return Some(direct);
+            }
+        }
+    }
+    None
+}
+
 pub fn settings_ini(runtime: &str) -> Option<PathBuf> {
+    if kind_of(runtime) == "vodka" {
+        if let Some(p) = vodka_settings_ini(runtime) {
+            return Some(p);
+        }
+    }
     profile_dir(runtime).map(|d| d.join("settings.ini")).filter(|p| p.exists())
 }
 
+pub fn valid_res(r: &str) -> bool {
+    let t = r.trim();
+    let Some((w, h)) = t.split_once('x').or_else(|| t.split_once('X')) else { return false };
+    let (Ok(w), Ok(h)) = (w.trim().parse::<u32>(), h.trim().parse::<u32>()) else { return false };
+    (320..=7680).contains(&w) && (200..=4320).contains(&h)
+}
+
 const EXTRA_KEYS: &[(&str, &str)] = &[
+    ("draw_scale", "draw_scale"),
+    ("crowd_density", "crowd_density"),
+    ("traffic_density", "traffic_density"),
+    ("motion_blur", "motion_blur"),
+    ("depth_of_field", "dof"),
+    ("vignette", "vignette"),
+    ("heat_haze", "heat_haze"),
+    ("dark_edges", "dark_edges"),
+    ("aim_vignette", "aim_vignette"),
     ("upscaler_sharpening", "sharpening"),
     ("first_person", "first_person"),
     ("graphics_quality_preset", "gfx_preset"),
@@ -419,7 +520,6 @@ pub fn read_profile_value(state: &AppState, runtime: &str) -> Value {
             ("frame_generator", "gen"),
             ("reflex", "reflex"),
             ("texture_detail", "tex"),
-            ("resolution", "res"),
         ] {
             if let Some(v) = util::read_ini(&si, ini_key) {
                 if !v.is_empty() && v != "default" {
@@ -427,9 +527,95 @@ pub fn read_profile_value(state: &AppState, runtime: &str) -> Value {
                 }
             }
         }
+        if let Some(v) = util::read_ini(&si, "frame_rate") {
+            if ["30", "40", "60"].contains(&v.as_str()) {
+                p["fps"] = json!(v);
+            }
+        }
+    }
+    if kind_of(runtime) == "vodka" {
+        let cfgp = vodka_config_path(runtime);
+        if let Ok(t) = fs::read_to_string(&cfgp) {
+            if let Ok(j) = serde_json::from_str::<Value>(&t) {
+                let l = &j["launch"];
+                if let Some(r) = l["resolution"].as_str() {
+                    if valid_res(r) {
+                        p["res"] = json!(r);
+                    }
+                }
+                if let Some(rt) = l["rt"].as_str() {
+                    if rt == "off" || rt == "hardware" {
+                        extra.insert("rt".to_string(), json!(rt));
+                    }
+                }
+                if let Some(vs) = l["vsync"].as_bool() {
+                    extra.insert("vsync".to_string(), json!(if vs { "on" } else { "off" }));
+                }
+            }
+        }
     }
     p["extra"] = Value::Object(extra);
     p
+}
+
+fn apply_vodka_launch_config(runtime: &str, v: &Value) -> bool {
+    let cfg = vodka_config_path(runtime);
+    if !cfg.exists() {
+        return false;
+    }
+    let Ok(txt) = fs::read_to_string(&cfg) else { return false };
+    let Ok(mut j) = serde_json::from_str::<Value>(&txt) else { return false };
+    if !j["launch"].is_object() {
+        j["launch"] = json!({});
+    }
+    let mut changed = false;
+    let launch = j["launch"].as_object_mut().unwrap();
+    if let Some(profile) = v["profile"].as_str() {
+        let want = if profile == "x" { "series-x" } else { "series-s" };
+        if launch.get("console").and_then(|x| x.as_str()) != Some(want) {
+            launch.insert("console".into(), json!(want));
+            changed = true;
+        }
+    }
+    if let Some(res) = v["res"].as_str() {
+        let r = res.trim();
+        if valid_res(r) && launch.get("resolution").and_then(|x| x.as_str()) != Some(r) {
+            launch.insert("resolution".into(), json!(r));
+            changed = true;
+        }
+    }
+    if let Some(budget) = v["budget"].as_i64() {
+        if (512..=16384).contains(&budget) && launch.get("streamBudget").and_then(|x| x.as_i64()) != Some(budget) {
+            launch.insert("streamBudget".into(), json!(budget));
+            changed = true;
+        }
+    }
+    if let Some(extra) = v["extra"].as_object() {
+        if let Some(rt) = extra.get("rt").and_then(|x| x.as_str()) {
+            if (rt == "off" || rt == "hardware") && launch.get("rt").and_then(|x| x.as_str()) != Some(rt) {
+                launch.insert("rt".into(), json!(rt));
+                changed = true;
+            }
+        }
+        if let Some(vs) = extra.get("vsync").and_then(|x| x.as_str()) {
+            let want = vs == "on";
+            if launch.get("vsync").and_then(|x| x.as_bool()) != Some(want) {
+                launch.insert("vsync".into(), json!(want));
+                changed = true;
+            }
+        }
+    }
+    if !changed {
+        return true;
+    }
+    let bk = cfg.with_extension("json.larpx-original");
+    if !bk.exists() {
+        let _ = fs::copy(&cfg, &bk);
+    }
+    if let Ok(out) = serde_json::to_string_pretty(&j) {
+        return fs::write(&cfg, out).is_ok();
+    }
+    false
 }
 
 pub fn write_profile_impl(state: &AppState, runtime: &str, v: &Value) -> Value {
@@ -443,15 +629,9 @@ pub fn write_profile_impl(state: &AppState, runtime: &str, v: &Value) -> Value {
     let opts = Path::new(runtime).join("options.ini");
     util::set_ini(&opts, "frame_rate", fps);
     util::set_ini(&opts, "stream_budget", &budget.to_string());
-    let mut extra = serde_json::Map::new();
+    let mut settings_path: Option<String> = None;
     if let Some(si) = settings_ini(runtime) {
-        for (ik, f) in EXTRA_KEYS {
-            if let Some(v) = util::read_ini(&si, ik) {
-                if !v.is_empty() && v != "default" {
-                    extra.insert((*f).to_string(), json!(v));
-                }
-            }
-        }
+        settings_path = Some(si.to_string_lossy().to_string());
         for (ini_key, field) in [
             ("upscaler", "upscaler"),
             ("upscaler_mode", "mode"),
@@ -466,11 +646,8 @@ pub fn write_profile_impl(state: &AppState, runtime: &str, v: &Value) -> Value {
                 }
             }
         }
-        if let Some(res) = v["res"].as_str() {
-            if !res.is_empty() && res != "default" {
-                util::set_ini(&si, "resolution", res);
-            }
-        }
+        util::set_ini(&si, "frame_rate", fps);
+        util::set_ini(&si, "desired_fps", fps);
         if let Some(extra) = v["extra"].as_object() {
             for (ik, f) in EXTRA_KEYS {
                 if let Some(val) = extra.get(*f).and_then(|x| x.as_str()) {
@@ -481,7 +658,20 @@ pub fn write_profile_impl(state: &AppState, runtime: &str, v: &Value) -> Value {
             }
         }
     }
-    json!({ "ok": true, "profile": profile, "fps": fps, "budget": budget })
+    let vodka_cfg = if kind_of(runtime) == "vodka" {
+        apply_vodka_launch_config(runtime, v)
+    } else {
+        false
+    };
+    json!({
+        "ok": true,
+        "profile": profile,
+        "fps": fps,
+        "budget": budget,
+        "settings": settings_path,
+        "vodka_config": vodka_cfg,
+        "options": opts.exists()
+    })
 }
 
 pub fn broken_dirs(runtime: &str) -> Vec<(String, String)> {
@@ -548,8 +738,7 @@ pub fn repair_dirs(runtime: &str, base: &Path) -> Vec<String> {
 }
 
 fn sync_vodka_config(runtime: &str, game_dir: &str) -> bool {
-    let appdata = std::env::var("APPDATA").unwrap_or_default();
-    let cfg = Path::new(&appdata).join("app.skuza.vodka").join("launcher-config.json");
+    let cfg = vodka_config_path(runtime);
     if !cfg.exists() {
         return false;
     }
@@ -660,33 +849,54 @@ fn find_last_error(runtime: &str) -> Option<String> {
     None
 }
 
-fn set_priority(pid: u32) {
+pub fn set_priority(pid: u32) -> bool {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
         OpenProcess, SetPriorityClass, HIGH_PRIORITY_CLASS, PROCESS_SET_INFORMATION,
     };
     unsafe {
         if let Ok(h) = OpenProcess(PROCESS_SET_INFORMATION, false, pid) {
-            let _ = SetPriorityClass(h, HIGH_PRIORITY_CLASS);
+            let ok = SetPriorityClass(h, HIGH_PRIORITY_CLASS).is_ok();
             let _ = CloseHandle(h);
+            return ok;
         }
     }
+    false
 }
 
-pub fn set_game_priority() {
+pub fn boost_targets(names: &[&str]) -> usize {
     let out = util::run_text("tasklist", &["/FO", "CSV", "/NH"]);
+    let mut boosted = 0;
     for line in out.lines() {
         let f: Vec<&str> = line.split("\",\"").collect();
         if f.len() < 2 {
             continue;
         }
         let name = f[0].trim_matches('"').to_lowercase();
-        if name == "game_scarlett_master.exe" || name == "larp.exe" {
-            if let Ok(pid) = f[1].trim_matches('"').parse::<u32>() {
-                set_priority(pid);
+        if !names.iter().any(|t| *t == name) {
+            continue;
+        }
+        if let Ok(pid) = f[1].trim_matches('"').parse::<u32>() {
+            if set_priority(pid) {
+                boosted += 1;
             }
         }
     }
+    boosted
+}
+
+/// The game process usually starts a few seconds after the runner, so keep watching
+/// for up to 90 seconds and raise its priority as soon as it appears.
+pub fn spawn_priority_watcher() {
+    std::thread::spawn(|| {
+        for _ in 0..75 {
+            if boost_targets(&["game_scarlett_master.exe"]) > 0 {
+                break;
+            }
+            let _ = boost_targets(&["larp.exe", "vodka.exe", "vodka-launcher.exe"]);
+            std::thread::sleep(std::time::Duration::from_millis(1200));
+        }
+    });
 }
 
 fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> Result<Value, String> {
@@ -723,6 +933,10 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
             state.set_game_dir(&gd);
         }
     }
+    if state.cfg.lock().map(|c| c.auto_trim).unwrap_or(false) {
+        let trimmed = crate::sys::trim_safe_processes();
+        state.add_log(&format!("auto trim before launch: {} processes", trimmed));
+    }
     if kind == "vodka" {
         let exe = if rt.join("vodka-launcher.exe").exists() {
             rt.join("vodka-launcher.exe")
@@ -730,6 +944,7 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
             rt.join("vodka.exe")
         };
         sync_vodka_config(runtime, &gd);
+        write_profile_impl(state, runtime, &prof);
         let child = Command::new(&exe)
             .current_dir(rt)
             .creation_flags(util::CREATE_NO_WINDOW)
@@ -744,6 +959,9 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
         }
         state.save_cfg();
         state.add_log(&format!("launch vodka pid={}", pid));
+        if turbo {
+            spawn_priority_watcher();
+        }
         return Ok(json!({ "ok": true, "kind": "vodka", "pid": pid }));
     }
     if gd.is_empty() {
@@ -782,7 +1000,7 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
         state.save_cfg();
         state.add_log(&format!("launch larp pid={} series_{}", pid, if series_s { "s" } else { "x" }));
         if turbo {
-            set_game_priority();
+            spawn_priority_watcher();
         }
         return Ok(json!({ "ok": true, "kind": "larp", "pid": pid }));
     }
@@ -820,7 +1038,7 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
     state.save_cfg();
     state.add_log(&format!("launch direct pid={}", pid));
     if turbo {
-        set_game_priority();
+        spawn_priority_watcher();
     }
     Ok(json!({ "ok": true, "kind": "direct", "pid": pid }))
 }

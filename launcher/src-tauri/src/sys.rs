@@ -58,7 +58,7 @@ pub fn gpu_info() -> Value {
     let out = util::run(
         smi,
         &[
-            "--query-gpu=name,memory.total,memory.used,utilization.gpu,temperature.gpu",
+            "--query-gpu=name,memory.total,memory.used,utilization.gpu,utilization.memory,temperature.gpu,power.draw,power.limit,fan.speed,clocks.gr,clocks.mem",
             "--format=csv,noheader,nounits",
         ],
     );
@@ -69,17 +69,24 @@ pub fn gpu_info() -> Value {
         if p.len() >= 5 {
             let total: f64 = p[1].parse().unwrap_or(0.0);
             let used: f64 = p[2].parse().unwrap_or(0.0);
+            let num_or = |i: usize| -> f64 { p.get(i).and_then(|s| s.parse::<f64>().ok()).unwrap_or(-1.0) };
             return json!({
                 "ok": true, "name": p[0],
                 "vram_gb": ((total / 1024.0) * 10.0).round() / 10.0,
                 "vram_total_mb": total.round() as i64,
                 "vram_used_gb": ((used / 1024.0) * 100.0).round() / 100.0,
                 "util": p[3].parse::<f64>().unwrap_or(-1.0),
-                "temp": p[4].parse::<f64>().unwrap_or(-1.0)
+                "mem_util": num_or(4),
+                "temp": num_or(5),
+                "power": num_or(6),
+                "power_limit": num_or(7),
+                "fan": num_or(8),
+                "clock_core": num_or(9),
+                "clock_mem": num_or(10)
             });
         }
     }
-    json!({ "ok": false, "name": "", "vram_gb": 0.0, "vram_used_gb": 0.0, "vram_total_mb": 0, "util": -1.0, "temp": -1.0 })
+    json!({ "ok": false, "name": "", "vram_gb": 0.0, "vram_used_gb": 0.0, "vram_total_mb": 0, "util": -1.0, "temp": -1.0, "mem_util": -1.0, "power": -1.0, "power_limit": -1.0, "fan": -1.0, "clock_core": -1.0, "clock_mem": -1.0 })
 }
 
 /// Версия Windows из реестра: например "Windows 11 (10.0.26100)".
@@ -237,11 +244,20 @@ pub fn close_pids(pids: Vec<i64>) -> Value {
     let procs = tasklist();
     let mut freed = 0i64;
     let mut names: Vec<String> = Vec::new();
+    let own = std::process::id();
     for (n, pid, mb) in &procs {
+        if *pid == own || pid == &0 {
+            continue;
+        }
         if pids.contains(&(*pid as i64)) {
-            let pid_s = pid.to_string(); let _ = util::run("taskkill.exe", &["/PID", &pid_s, "/F"]);
-            freed += *mb as i64;
-            names.push(n.clone());
+            let pid_s = pid.to_string();
+            let killed = util::run("taskkill.exe", &["/PID", &pid_s, "/F"])
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+            if killed {
+                freed += *mb as i64;
+                names.push(n.clone());
+            }
         }
     }
     json!({ "closed": names.len(), "freed_mb": freed, "names": names })
@@ -254,7 +270,10 @@ pub fn set_vodka_rt_off() -> Value {
         return json!({ "ok": false, "error": "no_config" });
     }
     if let Ok(txt) = fs::read_to_string(&cfg) {
-        let _ = fs::copy(&cfg, cfg.with_extension("json.bak-larpx"));
+        let bak = cfg.with_extension("json.bak-larpx");
+        if !bak.exists() {
+            let _ = fs::copy(&cfg, &bak);
+        }
         if let Ok(mut j) = serde_json::from_str::<Value>(&txt) {
             let old = j["launch"]["rt"].as_str().unwrap_or("").to_string();
             if old == "off" {
@@ -284,19 +303,32 @@ pub async fn turbo_cmd(state: tauri::State<'_, AppState>, game_dir: String, clos
         let new_prof = json!({
             "profile": "s", "fps": "60", "budget": 2200,
             "upscaler": "dlss", "mode": "performance", "fg": "2x", "gen": "dlss",
-            "reflex": "boost", "tex": "2 levels down", "res": "default"
+            "reflex": "boost", "tex": "2 levels down", "res": "default",
+            "extra": {
+                "draw_scale": "75%", "crowd_density": "60%", "traffic_density": "60%",
+                "gfx_preset": "0", "dir_shadow": "low", "gi": "low", "lighting": "low",
+                "local_shadow": "low", "reflection": "low", "particle": "low",
+                "volumetrics": "low", "water": "low", "mirror": "low", "bvh": "low",
+                "texture_q": "medium", "hair": "low", "lod_bias": "0", "hd_count": "4",
+                "motion_blur": "off", "dof": "off", "vignette": "off", "heat_haze": "off",
+                "rt": "off", "vsync": "off"
+            }
         });
         if !rt.is_empty() {
             crate::launch::write_profile_impl(&st, &rt, &new_prof);
         }
         actions.push("preset".into());
 
-        let pairs: [(&str, &str, &str, i64); 6] = [
+        let pairs: [(&str, &str, &str, i64); 10] = [
             ("HKCU:\\Software\\Microsoft\\GameBar", "AllowAutoGameMode", "DWORD", 1),
             ("HKCU:\\Software\\Microsoft\\GameBar", "AutoGameModeEnabled", "DWORD", 1),
             ("HKCU:\\Software\\Microsoft\\GameBar", "ShowStartupPanel", "DWORD", 0),
+            ("HKCU:\\Software\\Microsoft\\GameBar", "UseNexusForGameBarEnabled", "DWORD", 0),
             ("HKCU:\\System\\GameConfigStore", "GameDVR_Enabled", "DWORD", 0),
             ("HKCU:\\System\\GameConfigStore", "GameDVR_FSEBehaviorMode", "DWORD", 2),
+            ("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "AppCaptureEnabled", "DWORD", 0),
+            ("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "GameDVR_Enabled", "DWORD", 0),
+            ("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "AllowGameDVR", "DWORD", 0),
             ("HKCU:\\Control Panel\\Desktop", "Win32PrioritySeparation", "DWORD", 38),
         ];
         let bk = st.backup_dir().join("turbo-backup.json");
@@ -324,13 +356,27 @@ pub async fn turbo_cmd(state: tauri::State<'_, AppState>, game_dir: String, clos
             }
         }
         let _ = fs::write(&bk, serde_json::to_string_pretty(&Value::Object(saved)).unwrap_or_default());
-        actions.push(format!("tweaks:{}/{}", applied, 6));
+        actions.push(format!("tweaks:{}/{}", applied, 10));
 
         if crate::launch::kind_of(&rt) == "vodka" {
+            let cfgp = crate::launch::vodka_config_path(&rt);
+            if let Ok(t) = fs::read_to_string(&cfgp) {
+                if let Ok(j) = serde_json::from_str::<Value>(&t) {
+                    let old_rt = j["launch"]["rt"].as_str().unwrap_or("hardware").to_string();
+                    let rtb = st.backup_dir().join("vodka-rt-backup.txt");
+                    if !rtb.exists() {
+                        let _ = fs::write(&rtb, old_rt);
+                    }
+                }
+            }
             let r = set_vodka_rt_off();
             if r["ok"].as_bool().unwrap_or(false) {
                 actions.push("vodka_rt".into());
             }
+        }
+        let pp = power_plan_set_impl(&st, "high");
+        if pp["ok"].as_bool().unwrap_or(false) {
+            actions.push("power".into());
         }
         let mut closed = 0;
         if close_apps {
@@ -344,10 +390,236 @@ pub async fn turbo_cmd(state: tauri::State<'_, AppState>, game_dir: String, clos
             }
             actions.push(format!("apps:{}", closed));
         }
-        crate::launch::set_game_priority();
+        let trimmed = trim_safe_processes();
+        actions.push(format!("trim:{}", trimmed));
+        crate::launch::spawn_priority_watcher();
         actions.push("priority".into());
         json!({ "ok": true, "actions": actions, "profile": new_prof, "game_dir": game_dir })
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+// ---------- Optimization helpers ----------
+
+fn trim_process(pid: u32) -> bool {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::ProcessStatus::EmptyWorkingSet;
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_SET_QUOTA};
+    unsafe {
+        if let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_SET_QUOTA, false, pid) {
+            let ok = EmptyWorkingSet(h).is_ok();
+            let _ = CloseHandle(h);
+            return ok;
+        }
+    }
+    false
+}
+
+/// Trim working sets of safe background apps and the launcher itself.
+pub fn trim_safe_processes() -> usize {
+    let own = std::process::id();
+    let procs = tasklist();
+    let mut trimmed = 0usize;
+    for (name, pid, mb) in procs {
+        let base = name.trim_end_matches(".exe").trim_end_matches(".EXE").to_lowercase();
+        let eligible = pid == own || (BOOST_SAFE.contains(&base.as_str()) && mb >= 20.0);
+        if eligible && pid > 0 && trim_process(pid) {
+            trimmed += 1;
+        }
+    }
+    trimmed
+}
+
+#[tauri::command]
+pub fn free_memory_cmd() -> Value {
+    let (total, before) = memory_mb();
+    let trimmed = trim_safe_processes();
+    std::thread::sleep(std::time::Duration::from_millis(180));
+    let (_, after) = memory_mb();
+    let freed = (before - after).max(0.0);
+    json!({
+        "ok": true,
+        "trimmed": trimmed,
+        "freed_mb": freed.round() as i64,
+        "used_before_mb": before.round() as i64,
+        "used_after_mb": after.round() as i64,
+        "ram_total_gb": ((total / 1024.0) * 10.0).round() / 10.0,
+        "ram_used_gb": ((after / 1024.0) * 10.0).round() / 10.0
+    })
+}
+
+#[tauri::command]
+pub fn boost_priority_cmd() -> Value {
+    let targets = ["game_scarlett_master.exe", "larp.exe", "vodka.exe", "vodka-launcher.exe"];
+    let procs = tasklist();
+    let mut items = Vec::new();
+    for (name, pid, _) in procs {
+        if !targets.iter().any(|t| name.eq_ignore_ascii_case(t)) {
+            continue;
+        }
+        let ok = crate::launch::set_priority(pid);
+        items.push(json!({ "name": name, "pid": pid, "ok": ok }));
+    }
+    let count = items.iter().filter(|v| v["ok"].as_bool().unwrap_or(false)).count();
+    json!({ "ok": true, "count": count, "items": items })
+}
+
+fn current_power_plan() -> String {
+    util::run_text("powercfg.exe", &["/getactivescheme"]).trim().to_string()
+}
+
+fn extract_guid(text: &str) -> String {
+    text.split(|c: char| c.is_whitespace() || c == '(' || c == ')')
+        .find(|part| part.len() == 36 && part.chars().filter(|&c| c == '-').count() == 4)
+        .unwrap_or("")
+        .to_string()
+}
+
+#[tauri::command]
+pub fn power_plan_status() -> Value {
+    let raw = current_power_plan();
+    let guid = extract_guid(&raw);
+    let lower = raw.to_lowercase();
+    let mode = if guid.eq_ignore_ascii_case("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c") || lower.contains("high performance") || lower.contains("высокая производительность") {
+        "high"
+    } else if guid.eq_ignore_ascii_case("381b4222-f694-41f0-9685-ff5bb260df2e") || lower.contains("balanced") || lower.contains("сбалансированная") {
+        "balanced"
+    } else if lower.contains("ultimate") || lower.contains("максимальная") {
+        "ultimate"
+    } else if lower.contains("power saver") || lower.contains("энергосбережение") {
+        "saver"
+    } else {
+        "other"
+    };
+    json!({ "ok": true, "plan": raw, "guid": guid, "mode": mode })
+}
+
+pub fn power_plan_set_impl(state: &AppState, mode: &str) -> Value {
+    let current = current_power_plan();
+    let cur_guid = extract_guid(&current);
+    let backup = state.data.join("power-plan-backup.txt");
+    if !backup.exists() && !cur_guid.is_empty() && cur_guid != "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" {
+        let _ = fs::write(&backup, &cur_guid);
+    }
+    let scheme = match mode {
+        "balanced" => "SCHEME_BALANCED",
+        _ => "SCHEME_MIN",
+    };
+    let res = util::run("powercfg.exe", &["/setactive", scheme]);
+    let ok = res.map(|o| o.status.success()).unwrap_or(false);
+    let after = current_power_plan();
+    json!({ "ok": ok, "plan": after, "guid": extract_guid(&after), "mode": if mode == "balanced" { "balanced" } else { "high" } })
+}
+
+#[tauri::command]
+pub fn power_plan_set(state: tauri::State<'_, AppState>, mode: String) -> Value {
+    power_plan_set_impl(&state, &mode)
+}
+
+pub fn power_plan_restore_impl(state: &AppState) -> Value {
+    let backup = state.data.join("power-plan-backup.txt");
+    let guid = util::read_text(&backup).trim().to_string();
+    if guid.is_empty() {
+        return json!({ "ok": false, "error": "no_backup", "plan": current_power_plan() });
+    }
+    let res = util::run("powercfg.exe", &["/setactive", &guid]);
+    let ok = res.map(|o| o.status.success()).unwrap_or(false);
+    if ok {
+        let _ = fs::remove_file(&backup);
+    }
+    let after = current_power_plan();
+    json!({ "ok": ok, "plan": after, "guid": extract_guid(&after) })
+}
+
+#[tauri::command]
+pub fn power_plan_restore(state: tauri::State<'_, AppState>) -> Value {
+    power_plan_restore_impl(&state)
+}
+
+#[tauri::command]
+pub fn flush_dns_cmd() -> Value {
+    let res = util::run("ipconfig.exe", &["/flushdns"]);
+    let ok = res.map(|o| o.status.success()).unwrap_or(false);
+    json!({ "ok": ok })
+}
+
+#[tauri::command]
+pub fn turbo_restore_cmd(state: tauri::State<'_, AppState>) -> Value {
+    let bk = state.backup_dir().join("turbo-backup.json");
+    let saved: Map<String, Value> = fs::read_to_string(&bk)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    if saved.is_empty() {
+        return json!({ "ok": false, "error": "no_backup", "restored": 0 });
+    }
+    let mut restored = 0usize;
+    let mut failed = 0usize;
+    for (key, val) in &saved {
+        let Some(pos) = key.rfind('\\') else { continue };
+        let full = &key[..pos];
+        let name = &key[pos + 1..];
+        if val.is_null() {
+            crate::tweaks::reg_delete(full, name);
+            restored += 1;
+            continue;
+        }
+        let kind = val["kind"].as_str().unwrap_or("REG_DWORD");
+        let value = val["value"].as_str().unwrap_or("");
+        if crate::tweaks::reg_set(full, name, kind, value) {
+            restored += 1;
+        } else {
+            failed += 1;
+        }
+    }
+    if failed == 0 {
+        let _ = fs::remove_file(&bk);
+    }
+    let rtb = state.backup_dir().join("vodka-rt-backup.txt");
+    let mut rt_restored = false;
+    if let Ok(old) = fs::read_to_string(&rtb) {
+        let old = old.trim().to_string();
+        if !old.is_empty() {
+            let rt = state.runtime();
+            let cfgp = crate::launch::vodka_config_path(&rt);
+            if let Ok(t) = fs::read_to_string(&cfgp) {
+                if let Ok(mut j) = serde_json::from_str::<Value>(&t) {
+                    if j["launch"].is_object() {
+                        j["launch"]["rt"] = json!(old);
+                        if let Ok(out) = serde_json::to_string_pretty(&j) {
+                            if fs::write(&cfgp, out).is_ok() {
+                                rt_restored = true;
+                                let _ = fs::remove_file(&rtb);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let pp = power_plan_restore_impl(&state);
+    let power_restored = pp["ok"].as_bool().unwrap_or(false);
+    json!({
+        "ok": true,
+        "restored": restored,
+        "failed": failed,
+        "kept_backup": failed > 0,
+        "rt_restored": rt_restored,
+        "power_restored": power_restored
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_guid_finds_power_scheme_id() {
+        let line = "Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)";
+        assert_eq!(extract_guid(line), "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
+        assert_eq!(extract_guid("Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)"), "381b4222-f694-41f0-9685-ff5bb260df2e");
+        assert_eq!(extract_guid("no guid here"), "");
+    }
 }
