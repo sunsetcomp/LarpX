@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/sunsetcomp/LarpX/main/release-banner.png?v=431" alt="LarpX Next" width="100%" />
+<img src="https://raw.githubusercontent.com/sunsetcomp/LarpX/main/release-banner-430.png" alt="LarpX Next" width="100%" />
 
 <h2 align="center">LarpX Next 4.3.0 — design update</h2>
 
