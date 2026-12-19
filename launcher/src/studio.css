@@ -678,7 +678,7 @@ html[data-design="larpx"] .studio-head-links .studio-link:hover { color: var(--a
 .st-ver.new { color: #ee9a60; border-color: rgba(238, 154, 96, 0.35); background: rgba(238, 154, 96, 0.12); }
 .st-ver-arrow { color: #6f7582; font-size: 12px; }
 .st-upd-notes { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #111419; border: 1px solid rgba(255, 255, 255, 0.07); }
-.st-upd-notes span { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #6f7582; margin-bottom: 4px; }
+.st-upd-notes > span { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #6f7582; margin-bottom: 4px; }
 .st-upd-notes p { margin: 0; font-size: 11.5px; line-height: 1.5; color: #a8aebb; }
 .st-upd-progress { margin-top: 16px; }
 .st-upd-progress .upd-bar { width: 100%; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
@@ -698,3 +698,58 @@ html[data-design="larpx"] .studio-head-links .studio-link:hover { color: var(--a
 .st-upd-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 11px; color: #9ba1ae; }
 .st-upd-row .upd-status { min-height: 15px; line-height: 1.4; }
 .st-upd-row b { color: #cfd4de; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* ---------- modal polish: update & Fluxer ---------- */
+.modal .st-modal { animation: stModalIn .34s cubic-bezier(.22, .8, .25, 1) both; }
+@keyframes stModalIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+.st-modal-glow {
+  position: absolute; inset: 0 0 auto 0; height: 170px; z-index: 0; pointer-events: none;
+  background: radial-gradient(80% 100% at 15% 0%, rgba(108, 92, 231, 0.22), transparent 72%);
+}
+.st-modal-glow.warm { background: radial-gradient(80% 100% at 15% 0%, rgba(238, 154, 96, 0.14), transparent 72%); }
+.st-modal-x { z-index: 2; }
+.st-modal-hero, .st-modal-title, .st-modal-text, .st-upd-ver, .st-upd-notes, .st-upd-progress,
+.st-fluxer-perks, .st-modal-invite, .st-modal-actions { position: relative; z-index: 1; }
+.st-modal-brand { font-size: 12px; font-weight: 600; color: #d6dae2; margin-top: 1px; }
+.st-modal-icon.fluxer { width: 48px; height: 48px; flex-basis: 48px; border-radius: 14px; }
+.st-upd-flag { font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #ee9a60; margin-left: 2px; }
+.st-ver-arrow { display: inline-flex; align-items: center; }
+.st-ver-arrow svg { width: 14px; height: 14px; display: block; color: #6f7582; }
+.st-upd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.st-upd-list li { display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; line-height: 1.45; color: #a8aebb; }
+.st-dot { flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: #ee9a60; margin-top: 5px; box-shadow: 0 0 0 3px rgba(238, 154, 96, 0.12); }
+.st-upd-progress:not(.installing):not(.done):not(.error) .upd-bar { display: none; }
+.st-fluxer-perks {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 12px 14px;
+  border-radius: 12px; background: #111419; border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.st-perk { display: flex; align-items: flex-start; gap: 9px; font-size: 11.5px; line-height: 1.4; color: #9ba1ae; }
+.st-perk b { color: #cfd4de; font-weight: 600; }
+.st-perk-ic {
+  flex: 0 0 20px; width: 20px; height: 20px; border-radius: 6px; margin-top: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(108, 92, 231, 0.18); color: #a99cff;
+}
+.st-perk-ic svg { width: 12px; height: 12px; display: block; }
+.st-invite-k { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6f7582; margin-bottom: 3px; }
+.st-modal-invite { align-items: center; }
+.st-copy {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04);
+  color: #c3c8d2; font-size: 11px; font-weight: 550; cursor: pointer; white-space: nowrap;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .12s ease;
+}
+.st-copy:hover { background: rgba(108, 92, 231, 0.2); border-color: rgba(140, 125, 255, 0.4); color: #fff; }
+.st-copy:active { transform: scale(.97); }
+.st-copy svg { width: 13px; height: 13px; display: block; }
+.st-copy.copied { color: #84cfa4; border-color: rgba(132, 207, 164, 0.4); background: rgba(132, 207, 164, 0.08); }
+html[data-design="larpx"] .st-modal-fluxer .btn.primary { background: #6c5ce7; color: #fff; }
+html[data-design="larpx"] .st-modal-fluxer .btn.primary:hover { background: #7c6df0; color: #fff; }
+.st-modal-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.st-modal-actions .btn svg { width: 14px; height: 14px; display: block; }
+.st-spin {
+  display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid rgba(26, 18, 12, 0.25); border-top-color: #1a120c;
+  animation: stSpin .7s linear infinite; flex: 0 0 12px;
+}
+@keyframes stSpin { to { transform: rotate(360deg); } }

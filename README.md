@@ -1,4 +1,4 @@
-﻿# LarpX Next 4.2.0
+﻿# LarpX Next 4.3.0
 
 ![LarpX Next — main window](screenshot-home.png)
 
@@ -62,7 +62,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **Community & news**: **Fluxer** server button and invite popup, news feed, **public Statistics page** (GitHub download/repo counters, local game sessions, product-telemetry dashboard: unique devices, DAU/WAU/MAU, peak online, versions, platforms, runners, events) and **logs**.
 - **Install diagnostics & auto-tune**: one-click checks of the data files, runner, game folder and Windows build with a copyable report; auto-tune picks Speed / Balance / Quality from GPU VRAM and RAM.
 - **Privacy**: telemetry is anonymous (random equipment tag + aggregates only) and can be switched off in Settings → Interface.
-- **VODKA design mode**: one click in Settings → Interface → Interface design switches the whole launcher to the VODKA launcher look (black canvas, icon rail, flat rows, big white Play button) while keeping the LarpX name and every LarpX feature.
+- **VODKA 0.8-inspired design**: the default LarpX and VODKA skins now use a single-window layout like VODKA 0.8 — top navigation tabs with a white active pill, section sub-tabs, preset cards with V-pattern art, stepper controls, a right-side VRAM/info column, monochrome General chat and a bottom status bar with version/update block and a large white PLAY split button. The Americas skin remains available in Settings → Interface.
 - **Americas Launcher theme**: Settings → Interface → Interface design → **Americas** — dark sidebar layout with Home (Quick Play hero, Recommended Runners, Play time, Planned Updates), Play → Launch → Larp Based / Darner runner setup page with runner cards, console toggle and command box.
 - **Extra modules**: Tools → **Extra modules** — check and run C++, C#, Go and Python modules plus Lua plugins (`data/plugins/*.lua`) from one panel, with JSON output for every module.
 

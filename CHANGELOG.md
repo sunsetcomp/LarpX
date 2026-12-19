@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 4.3.0 — 19.12.2026
+
+- **VODKA 0.8-inspired design update** — the whole launcher is rebuilt around the new single-window VODKA 0.8 look. Top navigation with white active tab pills (**HOME / SETTINGS / RUNNERS / TOOLS / COMMUNITY**), a secondary sub-tab row, Fluxer/GitHub buttons, compact utility icons, and a bottom status bar with **v4.3.0 · Check for updates**, “All set to play” summary and a large white **▶ PLAY** split button.
+- **Home as a VODKA-style settings screen** — five pattern-baked preset cards (**MAX FPS / Performance / Balanced / Quality / Custom**), Console profile selector, stepper controls with option dots, VRAM budget slider, live **VRAM** meter and info panel, runner chips and quick action tiles.
+- **Settings, community & chrome** — settings sections use horizontal VODKA-like tabs with label-left/control-right rows; General chat, quests, achievements and admin panel are restyled in monochrome; buttons, inputs, cards, modals and the boot splash follow the black/white design. Both the default LarpX and VODKA skins adopt the new design; the Americas skin is untouched.
+- **Polish** — polished update and Fluxer modals (version badges, "What's new" bullet list, download spinner/progress, copy-invite button, Escape/backdrop close), updated icons and localized texts across RU/EN/DE/ES.
+
 ## 4.2.0 — 19.12.2026
 
 - **Studio interface redesign** — the default LarpX design is rebuilt from scratch: quiet charcoal surfaces, warm accent, thin rules, no gradients/glows. Sidebar with the new **LarpX wordmark (large metallic X with sparkles)**, section labels and line icons; a clean “Grand Theft Auto VI” home with three metric cards (FPS cap, upscaler, VRAM budget), quick settings with plain-language descriptions and segmented controls, compact runner list, a compact bottom action bar (status + TURBO + Launch), and consistent restyling for Settings, Tools, Tweaks, Runners, chat and news. The theme is brought a little closer to VODKA: dark blue-charcoal base with subtle star dust, outlined active nav item, purple Fluxer tile and compact shortcuts card. The old VODKA/Americas skins remain available in Settings → Interface.
