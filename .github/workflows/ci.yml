@@ -43,7 +43,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - uses: Swavinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2
         with:
           workspaces: launcher/src-tauri -> target
       - name: Create placeholder ai_secret.rs
