@@ -43,9 +43,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swavinem/rust-cache@v2
         with:
           workspaces: launcher/src-tauri -> target
+      - name: Create placeholder ai_secret.rs
+        shell: pwsh
+        run: |
+          Set-Content -Path src/ai_secret.rs -Encoding UTF8 -Value @"
+          pub fn key() -> String { String::from("PUT_YOUR_ANYMODEL_KEY_HERE") }
+          pub fn owner_code() -> String { String::from("0000") }
+          pub fn owner_pc_hash() -> u64 { 0 }
+          "@
       - name: Tests
         run: cargo test
       - name: Clippy
