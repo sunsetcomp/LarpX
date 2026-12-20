@@ -6,6 +6,17 @@
 
 <div align="center">
 
+[![Latest release](https://img.shields.io/github/v/release/sunsetcomp/LarpX?style=for-the-badge&label=latest&color=34d399&labelColor=0e7490)](https://github.com/sunsetcomp/LarpX/releases/latest)
+[![Total downloads](https://img.shields.io/github/downloads/sunsetcomp/LarpX/total?style=for-the-badge&label=downloads&color=34d399&labelColor=0e7490)](https://github.com/sunsetcomp/LarpX/releases)
+[![Release count](https://img.shields.io/endpoint?url=https://sunsetcomp.github.io/LarpX/badges/releases.json&style=for-the-badge)](https://github.com/sunsetcomp/LarpX/releases)
+[![Archive downloads](https://img.shields.io/endpoint?url=https://sunsetcomp.github.io/LarpX/badges/archives.json&style=for-the-badge)](https://github.com/sunsetcomp/LarpX/releases)
+[![Stars](https://img.shields.io/github/stars/sunsetcomp/LarpX?style=for-the-badge&color=fb923c&labelColor=0e7490)](https://github.com/sunsetcomp/LarpX/stargazers)
+[![Forks](https://img.shields.io/github/forks/sunsetcomp/LarpX?style=for-the-badge&color=fb923c&labelColor=0e7490)](https://github.com/sunsetcomp/LarpX/forks)
+
+![LarpX Next live statistics](https://sunsetcomp.github.io/LarpX/badges/overview.svg)
+
+<sub>Live counters are rendered directly in this README and auto-updated by GitHub Actions — no need to open the site.</sub>
+
 [![📊 REPOSITORY STATISTICS](https://img.shields.io/badge/REPO-STATS-22c55e?style=for-the-badge&logo=githubpages&logoColor=white&labelColor=0e7490)](https://sunsetcomp.github.io/LarpX/)
 [![⬇️ DOWNLOAD LAUNCHER](https://img.shields.io/badge/DOWNLOAD-LAUNCHER-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/latest)
 [![Releases and source](https://img.shields.io/badge/RELEASES-SOURCE-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases)
