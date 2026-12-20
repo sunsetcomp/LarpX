@@ -28,11 +28,12 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          VERSION=$(node -p "require('./launcher/package.json').version")
           mkdir -p pkg
-          cat > pkg/package.json <<'EOF'
+          cat > pkg/package.json <<EOF
           {
             "name": "@sunsetcomp/larpx-next",
-            "version": "4.1.1",
+            "version": "$VERSION",
             "description": "PC game launcher and performance toolkit",
             "main": "index.js",
             "license": "MIT",
@@ -40,8 +41,8 @@ jobs:
             "publishConfig": { "registry": "https://npm.pkg.github.com" }
           }
           EOF
-          cat > pkg/index.js <<'EOF'
-          module.exports = { name: "larpx-next", version: "4.1.1" };
+          cat > pkg/index.js <<EOF
+          module.exports = { name: "larpx-next", version: "$VERSION" };
           EOF
           cd pkg
           npm publish --access public
