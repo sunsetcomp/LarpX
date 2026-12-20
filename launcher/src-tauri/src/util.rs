@@ -104,7 +104,7 @@ pub fn set_ini(path: &Path, key: &str, value: &str) {
         if let Some((k, _)) = code.split_once('=') {
             if k.trim().eq_ignore_ascii_case(key) {
                 let comment = l
-                    .find(|c| c == ';' || c == '#')
+                    .find([';', '#'])
                     .map(|i| l[i..].to_string())
                     .unwrap_or_default();
                 *l = format!(

@@ -12,7 +12,11 @@ $repo = "sunsetcomp/LarpX"
 $out = Join-Path $env:TEMP "gigatool\rel$($Version.Replace('.',''))"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path "$out\app\data", "$out\srcroot\launcher\src-tauri" -Force | Out-Null
-Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\release-banner.png" "$out\app\" -Force
+$banner = "$root\release-banner-440.png"
+if (-not (Test-Path $banner)) { $banner = "$root\release-banner-430.png" }
+if (-not (Test-Path $banner)) { $banner = "$root\release-banner.png" }
+Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png", "$root\screenshot-en.png" "$out\app\" -Force
+Copy-Item $banner "$out\app\release-banner.png" -Force
 foreach ($x in "tweaks.json", "lang", "presets", "saves", "plugins") {
     $src = "$root\data\$x"
     if (Test-Path $src) { Copy-Item $src "$out\app\data\$x" -Recurse -Force }
@@ -21,7 +25,8 @@ if (Test-Path "$root\tools") { Copy-Item "$root\tools" "$out\app\tools" -Recurse
 $zapp = "$out\LarpXNext-$Version-win64.zip"
 Compress-Archive -Path "$out\app\*" -DestinationPath $zapp -CompressionLevel Optimal
 # Source archive: everything except node_modules, target, dist and ai_secret.rs.
-Copy-Item "$root\README.md", "$root\CHANGELOG.md", "$root\ARCHITECTURE.md", "$root\CONTRIBUTING.md", "$root\SECURITY.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\release-banner.png", "$root\lx-logo.png", "$root\lx-logo.svg" "$out\srcroot\" -Force -ErrorAction SilentlyContinue
+Copy-Item "$root\README.md", "$root\CHANGELOG.md", "$root\ARCHITECTURE.md", "$root\CONTRIBUTING.md", "$root\SECURITY.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\lx-logo.png", "$root\lx-logo.svg" "$out\srcroot\" -Force -ErrorAction SilentlyContinue
+Copy-Item $banner "$out\srcroot\release-banner.png" -Force
 Copy-Item "$root\.github", "$root\scripts", "$root\site" "$out\srcroot\" -Recurse -Force
 if (Test-Path "$root\tools") { Copy-Item "$root\tools" "$out\srcroot\tools" -Recurse -Force }
 Copy-Item "$root\launcher\index.html", "$root\launcher\overlay.html", "$root\launcher\package.json", "$root\launcher\tsconfig.json", "$root\launcher\vite.config.ts", "$root\.gitattributes", "$root\.gitignore" "$out\srcroot\" -Force

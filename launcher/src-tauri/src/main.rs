@@ -15,7 +15,10 @@ mod update;
 mod users;
 mod util;
 
-use crate::state::{AppState, APP_VERSION, DLSS5_URL};
+use crate::state::{
+    AppState, APP_VERSION, DLSS5_URL, VALID_AI_PROVIDERS, VALID_LANGS, VALID_PROFILES, VALID_SKINS,
+    VALID_THEMES,
+};
 use serde_json::{json, Value};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -283,12 +286,12 @@ async fn bootstrap(state: tauri::State<'_, AppState>) -> Result<Value, String> {
 fn save_settings(state: tauri::State<'_, AppState>, patch: Value) -> Value {
     if let Ok(mut c) = state.cfg.lock() {
         if let Some(v) = patch["lang"].as_str() {
-            if ["ru", "en", "de", "es"].contains(&v) {
+            if VALID_LANGS.contains(&v) {
                 c.lang = v.to_string();
             }
         }
         if let Some(v) = patch["theme"].as_str() {
-            if ["vice", "ember", "violet", "ice", "custom"].contains(&v) {
+            if VALID_THEMES.contains(&v) {
                 c.theme = v.to_string();
             }
         }
@@ -308,7 +311,7 @@ fn save_settings(state: tauri::State<'_, AppState>, patch: Value) -> Value {
             c.runtime = v.to_string();
         }
         if let Some(v) = patch["profile"].as_str() {
-            if ["s", "x"].contains(&v) {
+            if VALID_PROFILES.contains(&v) {
                 c.profile = v.to_string();
             }
         }
@@ -318,10 +321,10 @@ fn save_settings(state: tauri::State<'_, AppState>, patch: Value) -> Value {
         if let Some(v) = patch["auto_trim"].as_bool() { c.auto_trim = v; }
         if let Some(v) = patch["telemetry"].as_bool() { c.telemetry = v; }
         if let Some(v) = patch["skin"].as_str() {
-            if ["larpx", "vodka", "americas"].contains(&v) { c.skin = v.to_string(); }
+            if VALID_SKINS.contains(&v) { c.skin = v.to_string(); }
         }
         if let Some(v) = patch["ai_provider"].as_str() {
-            if ["auto", "pollinations", "anymodel", "am/laguna-xs-2.1", "am/nemotron-3.5-lightning-30b-a3b", "am/nemotron-3-nano-omni-30b-a3b-reasoning", "ag/gemini-2.5-flash-lite", "ag/gemini-3.5-flash-lite", "am/nemotron-3-ultra-550b-a55b", "cc/claude-haiku-5-5"].contains(&v) { c.ai_provider = v.to_string(); }
+            if VALID_AI_PROVIDERS.contains(&v) { c.ai_provider = v.to_string(); }
         }
     }
     state.save_cfg();

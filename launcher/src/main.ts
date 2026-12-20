@@ -9,10 +9,12 @@ import "./americas.css";
 import "./studio.css";
 import "./vodka8.css";
 import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAiProvider, paidDailyKey } from "./aiConfig";
+import { PRESETS, PRESET_ORDER, PRESET_MATCH_KEYS, V8_DEFAULTS, matchPreset, presetExtras, presetProfile, type PresetKey } from "./presets";
+import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, runnerPathKey, sameRunnerPath, sleep } from "./helpers";
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.3.1";
+const VERSION_FALLBACK = "4.4.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -68,12 +70,6 @@ function loadPalette(): { accent: string; accent2: string; bg: string } {
   return { accent: "#ff7a1a", accent2: "#ff4d2e", bg: "#0b0910" };
 }
 function savePalette() { try { localStorage.setItem("larpx.palette", JSON.stringify(customPalette)); } catch { /* ignore */ } }
-function hexRgba(hex: string, a: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
-  if (!m) return `rgba(255,122,26,${a})`;
-  const n = parseInt(m[1], 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
 const CHAT_EMOJI = ["👍", "❤️", "🔥", "😂", "😮", "👎"];
 
 let tweaks: Any[] = [];
@@ -149,11 +145,6 @@ function runnerKindLabel(kind: string): string {
   return kindText(kind);
 }
 
-function esc(v: any): string {
-  return String(v ?? "").replace(/[&<>"']/g, (c) =>
-    c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === '"' ? "&quot;" : "&#39;"
-  );
-}
 const $ = <T extends Element = HTMLElement>(sel: string): T | null => document.querySelector(sel) as T | null;
 
 function flagSvg(lang: Lang): string {
@@ -170,8 +161,6 @@ function flagSvg(lang: Lang): string {
   }
   return `${open}${inner}</svg>`;
 }
-
-function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
 // ---------- sound ----------
 let audioCtx: AudioContext | null = null;
@@ -570,24 +559,14 @@ function v8SubNavHtml(grp: string): string {
 
 function v8SummaryText(): string {
   const pr = profile || {};
-  const presets: Any = {
-    max: { fps: "60", budget: 2000, upscaler: "dlss", mode: "performance", fg: "4x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-    speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-    balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
-    quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
-  };
-  const key = Object.keys(presets).find((k) => ["fps", "budget", "upscaler", "mode", "fg", "tex"].every((f) => String(pr[f]) === String(presets[k][f])));
-  const preset = key === "max" ? L("Макс. FPS", "Max FPS", "Max. FPS", "Máx. FPS")
-    : key === "speed" ? L("Производительность", "Performance", "Leistung", "Rendimiento")
-    : key === "balance" ? L("Баланс", "Balanced", "Ausgewogen", "Equilibrado")
-    : key === "quality" ? L("Качество", "Quality", "Qualität", "Calidad")
-    : L("Свой вариант", "Custom", "Benutzerdefiniert", "Personalizado");
+  const preset = presetDisplayLabel(matchPreset(pr, PRESET_MATCH_KEYS));
   const consoleName = pr.profile === "x" ? "Series X" : "Series S";
+  const fps = String(pr.fps || "60");
   const up = String(pr.upscaler || "dlss") === "off" ? "Native" : String(pr.upscaler || "dlss").toUpperCase();
   const modeRaw = String(pr.mode || "quality");
   const mode = modeRaw === "native" ? "Native" : modeRaw === "performance" ? L("Производительность", "Performance", "Leistung", "Rendimiento") : modeRaw === "balanced" ? L("Баланс", "Balanced", "Ausgewogen", "Equilibrado") : L("Качество", "Quality", "Qualität", "Calidad");
   const res = !pr.res || pr.res === "default" ? L("По умолчанию", "Default", "Standard", "Predeterminado") : String(pr.res).replace("x", "×");
-  return `${preset}, ${consoleName}, ${up} ${mode}, ${res}`;
+  return `${preset}, ${consoleName}, ${fps} FPS, ${up} ${mode}, ${res}`;
 }
 
 function buildShell() {
@@ -1069,6 +1048,30 @@ async function checkUpdates(showToast = false) {
   renderSideUpdate();
 }
 
+function presetDisplayLabel(key: string): string {
+  if (key === "max") return L("Макс. FPS", "Max FPS", "Max. FPS", "Máx. FPS");
+  if (key === "speed") return L("Производительность", "Performance", "Leistung", "Rendimiento");
+  if (key === "balance") return L("Баланс", "Balanced", "Ausgewogen", "Equilibrado");
+  if (key === "quality") return L("Качество", "Quality", "Qualität", "Calidad");
+  return L("Свой вариант", "Custom", "Benutzerdefiniert", "Personalizado");
+}
+
+function profileChangeLabel(key: string): string {
+  const labels: Record<string, string> = {
+    profile: L("Профиль консоли", "Console profile", "Konsolenprofil", "Perfil de consola"),
+    fps: L("Ограничение кадров", "Frame rate limit", "Bildratenlimit", "Límite de fotogramas"),
+    budget: L("Бюджет VRAM", "VRAM budget", "VRAM-Budget", "Presupuesto de VRAM"),
+    upscaler: L("Апскейлер", "Upscaler", "Upscaler", "Escalador"),
+    mode: L("Режим масштабирования", "Upscaling mode", "Skalierungsmodus", "Modo de escalado"),
+    fg: L("Генерация кадров", "Frame generation", "Frame Generation", "Generación de fotogramas"),
+    gen: L("Генератор кадров", "Frame generator", "Frame-Generator", "Generador de fotogramas"),
+    reflex: "NVIDIA Reflex",
+    tex: L("Детализация текстур", "Texture detail", "Texturdetails", "Detalle de texturas"),
+    res: L("Разрешение", "Resolution", "Auflösung", "Resolución"),
+  };
+  return labels[key] || key;
+}
+
 // ---------- navigation & painting ----------
 const LOADED: Record<string, boolean> = {};
 
@@ -1260,31 +1263,6 @@ async function remount() {
 }
 
 // ---------- HOME ----------
-function portInfo(r: Any): { title: string; pct: number; cls: string } {
-  const n = String(r.name || "").toLowerCase();
-  const p = String(r.path || "").toLowerCase();
-  if (n.includes("cnf") || p.includes("cnf")) return { title: "CNF Larp", pct: 90, cls: "c-yellow" };
-  if (n.includes("vodka") || p.includes("vodka") || n.includes("pivo") || p.includes("pivo")) return { title: "VODKA", pct: 94, cls: "c-green" };
-  if (n.includes("larp") || p.includes("larp")) return { title: "larpcity", pct: 92, cls: "c-green" };
-  return { title: r.name || String(r.path || "").split(/[\\/]/).pop() || "Port", pct: 90, cls: "c-green" };
-}
-
-function runnerPathKey(p: string): string { return String(p || "").replace(/[\\/]+$/, "").toLowerCase().replace(/[\\/]([^\\/]+?)\s*\(\d+\)$/, "\\$1"); }
-function sameRunnerPath(a: string, b: string): boolean { return runnerPathKey(a) === runnerPathKey(b); }
-function dedupRunners(list: Any[]): Any[] {
-  const norm = (p: string) => String(p || "").replace(/\\+$/, "").toLowerCase();
-  const paths = new Set(list.map((r) => norm(r.path)));
-  return list.filter((r) => {
-    const p = String(r.path || "");
-    const leaf = p.split(/[\\/]/).pop() || "";
-    const m = /^(.*?)\s*\(\d+\)$/.exec(leaf);
-    if (m && m[1]) {
-      const orig = p.replace(/[\\/][^\\/]*$/, "\\" + m[1]);
-      if (paths.has(norm(orig))) return false;
-    }
-    return true;
-  });
-}
 function portAvatar(r: Any): string {
   const hay = (String(r && r.path || "") + " " + String(r && r.name || "")).toLowerCase();
   if (hay.includes("pivo")) return "/media/ports/pivo.svg";
@@ -1524,7 +1502,7 @@ function bindPlayAmericas() {
     const card = tgt.closest("[data-am-runner]") as HTMLElement | null;
     if (card) { amRunnerSel = card.dataset.amRunner || ""; playCue("click"); paint(false); return; }
     const cons = tgt.closest("[data-am-console]") as HTMLElement | null;
-    if (cons) { profile.profile = cons.dataset.amConsole === "x" ? "x" : "s"; playCue("click"); if (runtime) await saveProfileFlow(true); paint(false); return; }
+    if (cons) { profile.profile = cons.dataset.amConsole === "x" ? "x" : "s"; playCue("click"); await saveProfileFlow(true); paint(false); return; }
     const goto = tgt.closest("[data-am-goto]") as HTMLElement | null;
     if (goto) { playCue("click"); await navigate(goto.dataset.amGoto || "settings"); return; }
     if (tgt.closest("[data-am-url='repo']")) { playCue("click"); openUrl("https://github.com/sunsetcomp/LarpX"); return; }
@@ -1576,27 +1554,17 @@ function bindPlayAmericas() {
   void real;
 }
 
-const V8_DEFAULTS: Any = { profile: "s", fps: "60", budget: 4200, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full", res: "default" };
-
 function renderHomeVodka8(): string {
   const allCards = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
   const hasVodka = allCards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
   const cards = allCards.filter((r) => !(hasVodka && /pivo/i.test(String(r.path))));
-  const active = cards.find((r) => sameRunnerPath(r.path, runtime)) || null;
   const pr = profile;
   const gpuName = sysGpuName || (sysChipCache ? sysChipCache.split(" · ")[0] : "GPU");
   const vramGb = sysVramGb;
-  const vramText = vramGb > 0 ? `${vramGb.toFixed(1).replace(".", ",")} ${L("ГБ", "GB", "GB", "GB")}` : "—";
-  const presets: { key: string; label: string; values: Any }[] = [
-    { key: "max", label: L("Макс. FPS", "Max FPS", "Max. FPS", "Máx. FPS"), values: { fps: "60", budget: 2000, upscaler: "dlss", mode: "performance", fg: "4x", gen: "dlss", reflex: "boost", tex: "2 levels down" } },
-    { key: "speed", label: L("Производительность", "Performance", "Leistung", "Rendimiento"), values: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" } },
-    { key: "balance", label: L("Баланс", "Balanced", "Ausgewogen", "Equilibrado"), values: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" } },
-    { key: "quality", label: L("Качество", "Quality", "Qualität", "Calidad"), values: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" } },
-  ];
-  const matchKeys = ["fps", "budget", "upscaler", "mode", "fg", "tex"];
-  const matched = presets.find((p) => matchKeys.every((f) => String(pr[f]) === String(p.values[f])));
-  const curPreset = matched ? matched.key : "custom";
-  const presetLabel = matched ? matched.label : L("Свой вариант", "Custom", "Benutzerdefiniert", "Personalizado");
+  const decimalSep = getLang() === "en" || getLang() === "de" ? "." : ",";
+  const vramText = vramGb > 0 ? `${vramGb.toFixed(1).replace(".", decimalSep)} ${L("ГБ", "GB", "GB", "GB")}` : "—";
+  const curPreset = matchPreset(pr, PRESET_MATCH_KEYS) || "custom";
+  const presetLabel = presetDisplayLabel(curPreset);
   const upOpts: [string, string][] = [["dlss", "DLSS"], ["fsr", "FSR"], ["xess", "XeSS"], ["taau", "TAAU"], ["off", L("Выкл", "Off", "Aus", "Apagado")]];
   const modeOpts: [string, string][] = [["native", "Native"], ["quality", "Quality"], ["balanced", "Balanced"], ["performance", "Performance"]];
   const texOpts: [string, string][] = [["full", L("Полные", "Full", "Voll", "Completas")], ["1 level down", L("−1 уровень", "−1 level", "−1 Stufe", "−1 nivel")], ["2 levels down", L("−2 уровня", "−2 levels", "−2 Stufen", "−2 niveles")]];
@@ -1606,7 +1574,6 @@ function renderHomeVodka8(): string {
   const resBase: [string, string][] = [["default", L("По умолчанию", "Default", "Standard", "Predeterminado")], ["1280x720", "1280×720"], ["1920x1080", "1920×1080"], ["2560x1440", "2560×1440"], ["3840x2160", "3840×2160"]];
   const curRes = String(pr.res || "default");
   const resOpts: [string, string][] = resBase.some(([v]) => v === curRes) ? resBase : [...resBase, [curRes, curRes.replace("x", "×")]];
-  const optMap: Record<string, [string, string][]> = { upscaler: upOpts, mode: modeOpts, tex: texOpts, fg: fgOpts, reflex: refOpts, fps: fpsOpts, res: resOpts };
 
   const stepper = (field: string, opts: [string, string][]) => {
     const cur = String(pr[field] ?? opts[0][0]);
@@ -1625,8 +1592,9 @@ function renderHomeVodka8(): string {
 
   const changeCount = Object.keys(V8_DEFAULTS).filter((k) => String(pr[k] ?? V8_DEFAULTS[k]) !== String(V8_DEFAULTS[k])).length;
   const changes = Object.keys(V8_DEFAULTS).filter((k) => String(pr[k] ?? V8_DEFAULTS[k]) !== String(V8_DEFAULTS[k]));
+  const changeLabels = changes.map(profileChangeLabel).join(", ");
   const changeText = changes.length
-    ? L(`Изменено: ${changes.length}. ${changes.join(", ")}`, `Changed: ${changes.length}. ${changes.join(", ")}`, `Geändert: ${changes.length}. ${changes.join(", ")}`, `Cambiado: ${changes.length}. ${changes.join(", ")}`)
+    ? L(`Изменено: ${changes.length}. ${changeLabels}`, `Changed: ${changes.length}. ${changeLabels}`, `Geändert: ${changes.length}. ${changeLabels}`, `Cambiado: ${changes.length}. ${changeLabels}`)
     : L("Настройки совпадают со стандартными.", "Settings match the defaults.", "Einstellungen entsprechen den Standardwerten.", "Los ajustes coinciden con los predeterminados.");
 
   const runnerChips = cards.length
@@ -1648,8 +1616,8 @@ function renderHomeVodka8(): string {
     </div>
 
     <div class="v8-presets" role="tablist" aria-label="${esc(L("Профили", "Presets", "Profile", "Perfiles"))}">
-      ${presets.map((p) => `<button type="button" class="v8-preset${curPreset === p.key ? " on" : ""}" data-v8-preset="${p.key}"><span>${esc(p.label)}</span></button>`).join("")}
-      <button type="button" class="v8-preset${curPreset === "custom" ? " on" : ""}" data-v8-preset="custom"><span>${esc(L("Свой вариант", "Custom", "Benutzerdefiniert", "Personalizado"))}</span></button>
+      ${PRESET_ORDER.map((key) => `<button type="button" class="v8-preset${curPreset === key ? " on" : ""}" data-v8-preset="${key}"><span>${esc(presetDisplayLabel(key))}</span></button>`).join("")}
+      <button type="button" class="v8-preset${curPreset === "custom" ? " on" : ""}" data-v8-preset="custom"><span>${esc(presetDisplayLabel("custom"))}</span></button>
     </div>
 
     <div class="v8-grid">
@@ -1731,12 +1699,6 @@ function renderHomeVodka8(): string {
 function bindVodka8Home() {
   const root = $("#v8Home");
   if (!root) return;
-  const presetsMap: Any = {
-    max: { fps: "60", budget: 2000, upscaler: "dlss", mode: "performance", fg: "4x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-    speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-    balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
-    quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
-  };
   const upOpts: [string, string][] = [["dlss", "DLSS"], ["fsr", "FSR"], ["xess", "XeSS"], ["taau", "TAAU"], ["off", "Off"]];
   const modeOpts: [string, string][] = [["native", "Native"], ["quality", "Quality"], ["balanced", "Balanced"], ["performance", "Performance"]];
   const texOpts: [string, string][] = [["full", "full"], ["1 level down", "1"], ["2 levels down", "2"]];
@@ -1757,7 +1719,7 @@ function bindVodka8Home() {
   const apply = async (field: string, val: string | number) => {
     profile[field] = val;
     playCue("click");
-    if (runtime) await saveProfileFlow(true);
+    await saveProfileFlow(true);
     paint(false);
   };
   root.addEventListener("click", async (e: MouseEvent) => {
@@ -1768,12 +1730,11 @@ function bindVodka8Home() {
       if (key === "custom") {
         Object.assign(profile, V8_DEFAULTS);
         profile.extra = {};
-      } else if (presetsMap[key]) {
-        Object.assign(profile, presetsMap[key]);
-        profile.extra = presetExtras(key === "max" ? "speed" : (key as "speed" | "balance" | "quality"));
+      } else if ((PRESET_ORDER as string[]).includes(key)) {
+        Object.assign(profile, presetProfile(key as PresetKey));
       }
       playCue("ok");
-      if (runtime) await saveProfileFlow(true);
+      await saveProfileFlow(true);
       paint(false);
       return;
     }
@@ -1799,7 +1760,7 @@ function bindVodka8Home() {
       Object.assign(profile, V8_DEFAULTS);
       profile.extra = {};
       playCue("ok");
-      if (runtime) await saveProfileFlow(true);
+      await saveProfileFlow(true);
       toast(L("Настройки сброшены к стандартным", "Settings reset to defaults", "Einstellungen zurückgesetzt", "Ajustes restablecidos"), "ok");
       paint(false);
       return;
@@ -1818,7 +1779,7 @@ function bindVodka8Home() {
   budget?.addEventListener("change", async () => {
     profile.budget = Number(budget.value);
     playCue("click");
-    if (runtime) await saveProfileFlow(true);
+    await saveProfileFlow(true);
     paint(false);
   });
 }
@@ -1828,150 +1789,9 @@ function renderHome(): string {
   return renderHomeVodka8();
 }
 
-function buildSysChip(): string {
-  return sysChipCache || "";
-}
 let sysChipCache = "";
 let sysGpuName = "";
 let sysVramGb = 0;
-
-function vkIcon(name: string): string {
-  const p: Record<string, string> = {
-    home: `<path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none"/>`,
-    runners: `<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>`,
-    settings: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.1" fill="currentColor"/><circle cx="15" cy="12" r="2.1" fill="currentColor"/><circle cx="8" cy="17" r="2.1" fill="currentColor"/>`,
-    tools: `<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`,
-    tweaks: `<path d="M12 3l7 3v5c0 4.4-3 7.9-7 10-4-2.1-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>`,
-    chat: `<rect x="3" y="4" width="18" height="16" rx="2.2"/><path d="M7 9l3 3-3 3"/><line x1="12" y1="15" x2="17" y2="15"/>`,
-    uchat: `<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14c2.8 0 5 2.2 5 5"/>`,
-    news: `<rect x="4" y="5" width="16" height="14" rx="2.2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>`,
-    stats: `<line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/>`,
-    logs: `<line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="14" y2="17"/>`,
-  };
-  return `<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.home}</svg>`;
-}
-
-let vkUpdateHidden = false;
-
-function renderHomeVodka(): string {
-  const allCards = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
-  const hasVodka = allCards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
-  const cards = allCards.filter((r) => !(hasVodka && /pivo/i.test(String(r.path))));
-  const active = cards.find((r) => sameRunnerPath(r.path, runtime)) || null;
-  const pr = profile;
-  const presets: Record<string, Any> = {
-    speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-    balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
-    quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
-  };
-  const curPreset = Object.keys(presets).find((k) => ["fps", "budget", "upscaler", "mode", "tex"].every((f) => String(pr[f]) === String(presets[k][f]))) || "";
-  const presetLabel = curPreset === "speed" ? L("Производительность", "Performance", "Leistung", "Rendimiento")
-    : curPreset === "quality" ? L("Качество", "Quality", "Qualität", "Calidad")
-    : curPreset === "balance" ? L("Баланс", "Balanced", "Ausgewogen", "Equilibrado")
-    : L("Свой вариант", "Custom", "Benutzerdefiniert", "Personalizado");
-  const gpuName = sysGpuName || (sysChipCache ? sysChipCache.split(" · ")[0] : "GPU");
-  const vramText = sysVramGb > 0 ? `${sysVramGb.toFixed(1).replace(".", ",")} ${L("ГиБ", "GiB", "GiB", "GiB")}` : "—";
-  const gpuLine = `${gpuName} · ${L("видеопамять", "VRAM", "VRAM", "VRAM")}: ${vramText}`;
-  const shaderOk = shaderData.length > 0;
-  const dots = [
-    { ok: !!gameDir, label: L("Папка игры", "Game folder", "Spielordner", "Carpeta del juego") },
-    { ok: runtimeKind !== "none", label: L("Компоненты проверены", "Components verified", "Komponenten geprüft", "Componentes verificados") },
-    { ok: shaderOk, label: shaderOk ? L("Шейдеры · Проверены", "Shaders · Verified", "Shader · Geprüft", "Shaders · Verificados") : L("Шейдеры · Не проверены", "Shaders · Not verified", "Shader · Nicht geprüft", "Shaders · Sin verificar") },
-    { ok: true, label: `${L("Рекомендации для ПК", "PC recommendations", "PC-Empfehlungen", "Recomendaciones para PC")} · 0` },
-  ].map((d) => `<span class="vk-st ${d.ok ? "ok" : "warn"}"><i></i>${esc(d.label)}</span>`).join("");
-  const chip = (field: string, opts: [string, string][]) => `<div class="vk-seg">${opts.map(([v, l]) => `<button type="button" class="${String(pr[field] ?? "") === v ? "on" : ""}" data-vk-set="${field}" data-vk-val="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
-  const row = (title: string, desc: string, ctrl: string) => `<div class="vk-row"><div class="vk-row-l"><div class="vk-row-t">${esc(title)}</div>${desc ? `<div class="vk-row-d">${esc(desc)}</div>` : ""}</div><div class="vk-row-r">${ctrl}</div></div>`;
-  const resOpts = ["default", "1280x720", "1920x1080", "2560x1440", "3840x2160"];
-  const curRes = String(pr.res || "default");
-  if (!resOpts.includes(curRes)) resOpts.push(curRes);
-  const resSel = `<select class="vk-select" data-vk-field="res">${resOpts.map((r) => `<option value="${esc(r)}" ${curRes === r ? "selected" : ""}>${esc(r === "default" ? L("По умолчанию", "Default", "Standard", "Predeterminado") : r)}</option>`).join("")}</select>`;
-  const modeOpts: [string, string][] = [["native", "Native"], ["quality", "Quality"], ["balanced", "Balanced"], ["performance", "Performance"]];
-  const upVals: [string, string][] = [["dlss", "DLSS"], ["fsr", "FSR"], ["xess", "XeSS"], ["taau", "TAAU"]];
-  const curUp = upVals.some(([v]) => v === String(pr.upscaler || "")) ? String(pr.upscaler) : "dlss";
-  const upRow = `<div class="vk-row vk-row-top"><div class="vk-row-l"><div class="vk-row-t">${esc(L("Апскейлер", "Upscaler", "Upscaler", "Upscaler"))}</div><div class="vk-row-d">${esc(L("Апскейлер", "Upscaler", "Upscaler", "Upscaler"))}</div></div><div class="vk-row-r vk-row-col"><div class="vk-seg">${upVals.map(([v, l]) => `<button type="button" class="${curUp === v ? "on" : ""}" data-vk-set="upscaler" data-vk-val="${v}">${esc(l)}</button>`).join("")}</div></div></div>
-    <div class="vk-row vk-row-sub"><div class="vk-row-r vk-row-col"><select class="vk-select" data-vk-field="mode">${modeOpts.map(([v, l]) => `<option value="${v}" ${String(pr.mode || "quality") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>`;
-  const texOpts: [string, string][] = [["full", L("Полные", "Full", "Voll", "Completa")], ["1 level down", L("На уровень ниже", "1 level down", "1 Stufe niedriger", "1 nivel menos")], ["2 levels down", L("На 2 уровня ниже", "2 levels down", "2 Stufen niedriger", "2 niveles menos")]];
-  const ports = cards.map((r) => {
-    const act = sameRunnerPath(r.path, runtime);
-    return `<button type="button" class="vk-port ${act ? "on" : ""}" data-vk-runner="${esc(r.path)}" title="${esc(r.path)}">${esc(portInfo(r).title)}</button>`;
-  }).join("");
-  const banner = updateInfo.has && !vkUpdateHidden ? `<div class="vk-update">
-      <span class="vk-update-ic">&#8681;</span>
-      <div class="vk-update-txt"><b>${esc(L("Доступна версия LarpX", "LarpX update available", "LarpX-Update verfügbar", "Actualización de LarpX disponible"))} ${esc(String(updateInfo.latest || "").replace(/^v/, ""))}</b><span>${esc(String(updateInfo.body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120))}</span></div>
-      <button type="button" class="vk-later" data-vk-dismiss="1">${esc(L("Позже", "Later", "Später", "Después"))}</button>
-      <button type="button" class="vk-update-go" id="vkUpdateGo">${esc(L("Обновить", "Update", "Aktualisieren", "Actualizar"))}</button>
-    </div>` : "";
-  return `<section class="page vk-page" id="vkHomePage">
-    <div class="vk-head-row"><h1 class="vk-h1">${esc(L("Играть", "Play", "Spielen", "Jugar"))}</h1><div class="vk-ports">${ports}</div></div>
-    <div class="vk-gpu">${esc(gpuLine)}</div>
-    <div class="vk-status-row">${dots}</div>
-    ${banner}
-    <div class="vk-sec-head"><span class="vk-sec">${esc(L("ГРАФИКА", "GRAPHICS", "GRAFIK", "GRÁFICOS"))}</span><button type="button" class="vk-link" data-vk-goto="settings">${esc(L("Все настройки", "All settings", "Alle Einstellungen", "Todos los ajustes"))} &#8594;</button></div>
-    <div class="vk-rows">
-      ${row(L("Профиль", "Profile", "Profil", "Perfil"), presetLabel, `<div class="vk-seg">${[["speed", L("Производительность", "Performance", "Leistung", "Rendimiento")], ["balance", L("Баланс", "Balanced", "Ausgewogen", "Equilibrado")], ["quality", L("Качество", "Quality", "Qualität", "Calidad")]].map(([v, l]) => `<button type="button" class="${curPreset === v ? "on" : ""}" data-vk-preset="${v}">${esc(l)}</button>`).join("")}</div>`)}
-      ${row(L("Профиль консоли", "Console profile", "Konsolenprofil", "Perfil de consola"), L("Series S требует меньше видеопамяти. Series X показывает больше деталей.", "Series S uses less VRAM. Series X shows more detail.", "Series S braucht weniger VRAM. Series X zeigt mehr Details.", "Series S usa menos VRAM. Series X muestra más detalle."), chip("profile", [["s", "Series S"], ["x", "Series X"]]))}
-      ${row(L("Разрешение", "Resolution", "Auflösung", "Resolución"), "", resSel)}
-      ${upRow}
-      ${row(L("Текстуры", "Textures", "Texturen", "Texturas"), "", `<select class="vk-select" data-vk-field="tex">${texOpts.map(([v, l]) => `<option value="${v}" ${String(pr.tex || "full") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
-      ${row(L("Генерация кадров", "Frame generation", "Framegenerierung", "Generación de fotogramas"), "DLSS Frame Generation", `<div class="vk-seg">${[["off", "Off"], ["2x", "2x"], ["3x", "3x"], ["4x", "4x"]].map(([v, l]) => `<button type="button" class="${String(pr.fg || "2x") === v ? "on" : ""}" data-vk-set="fg" data-vk-val="${v}">${l}</button>`).join("")}</div>`)}
-      ${row("Reflex", "NVIDIA Reflex", `<select class="vk-select" data-vk-field="reflex">${[["off", "Off"], ["on", "On"], ["boost", "Boost"]].map(([v, l]) => `<option value="${v}" ${String(pr.reflex || "boost") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
-      ${row(L("Лимит кадров", "Frame rate", "Bildrate", "Fotogramas"), L("Плавность и нагрузка на систему", "Smoothness and system load", "Flüssigkeit und Systemlast", "Suavidad y carga del sistema"), chip("fps", [["30", "30"], ["40", "40"], ["60", "60"]]))}
-      ${row(L("Порт и запуск", "Port & launch", "Port & Start", "Puerto e inicio"), active ? `${runnerKindLabel(active.kind || "larp")} · ${runtime}` : L("Раннер не выбран", "No runner selected", "Kein Runner gewählt", "Runner no seleccionado"), `<button type="button" class="vk-select vk-add-port" data-vk-goto="runners">${esc(L("Выбрать порт", "Choose port", "Port wählen", "Elegir puerto"))}</button>`)}
-    </div>
-    <div class="vk-reco">
-      <span class="vk-reco-ic">&#9733;</span>
-      <div class="vk-reco-txt"><b>${esc(L("Рекомендации для вашего ПК: 0", "PC recommendations: 0", "PC-Empfehlungen: 0", "Recomendaciones para tu PC: 0"))}</b><span>${esc(L("LarpX проверит настройки графики и подскажет, что изменить — как в VODKA.", "LarpX checks your graphics settings and suggests what to change — like VODKA.", "LarpX prüft die Grafikeinstellungen und schlägt Änderungen vor — wie VODKA.", "LarpX revisa tus ajustes gráficos y sugiere cambios — como VODKA."))}</span></div>
-    </div>
-  </section>`;
-}
-
-function bindVodkaHome() {
-  const page = $("#vkHomePage");
-  if (!page) return;
-  page.addEventListener("click", async (e: MouseEvent) => {
-    const tgt = e.target as HTMLElement;
-    const runner = tgt.closest("[data-vk-runner]") as HTMLElement | null;
-    if (runner && runner.dataset.vkRunner) { await setRuntimeFromCard(runner.dataset.vkRunner); return; }
-    const presetBtn = tgt.closest("[data-vk-preset]") as HTMLElement | null;
-    if (presetBtn) {
-      const sets: Record<string, Any> = {
-        speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-        balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
-        quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
-      };
-      const key = presetBtn.dataset.vkPreset || "";
-      if (sets[key]) {
-        Object.assign(profile, sets[key]);
-        await saveProfileFlow(true);
-        telemetryEvent("autotune", runtimeKind || "none", key);
-        playCue("ok");
-        paint(false);
-      }
-      return;
-    }
-    const setBtn = tgt.closest("[data-vk-set]") as HTMLElement | null;
-    if (setBtn) {
-      const f = setBtn.dataset.vkSet || "";
-      profile[f] = setBtn.dataset.vkVal || "";
-      playCue("click");
-      if (runtime) await saveProfileFlow(true);
-      paint(false);
-      return;
-    }
-    const goto = tgt.closest("[data-vk-goto]") as HTMLElement | null;
-    if (goto) { playCue("click"); navigate(goto.dataset.vkGoto || "settings", goto.dataset.vkGoto === "settings" ? "look" : undefined); return; }
-    if (tgt.closest("[data-vk-dismiss]")) { vkUpdateHidden = true; paint(false); return; }
-    if (tgt.closest("#vkUpdateGo")) { playCue("click"); showUpdateModal(); return; }
-  });
-  page.querySelectorAll<HTMLSelectElement>("select[data-vk-field]").forEach((sel) => {
-    sel.addEventListener("change", async () => {
-      profile[sel.dataset.vkField || ""] = sel.value;
-      playCue("click");
-      if (runtime) await saveProfileFlow(true);
-      paint(false);
-    });
-  });
-}
 
 function bindHome() {
   $("#btnLaunchTop")?.addEventListener("click", startOrStop);
@@ -1984,14 +1804,14 @@ function bindHome() {
     if (!f) return;
     profile[f] = b.dataset.homeVal || "";
     playCue("click");
-    if (runtime) await saveProfileFlow(true);
+    await saveProfileFlow(true);
     paint(false);
   });
   studioRoot?.querySelectorAll<HTMLSelectElement>("select[data-home-field]").forEach((sel) => {
     sel.addEventListener("change", async () => {
       profile[sel.dataset.homeField || ""] = sel.value;
       playCue("click");
-      if (runtime) await saveProfileFlow(true);
+      await saveProfileFlow(true);
       paint(false);
     });
   });
@@ -2012,7 +1832,6 @@ function bindHome() {
   $("#btnPorts")?.addEventListener("click", () => openUrl(URL_BUILDWATCH));
   $("#btnMods")?.addEventListener("click", () => openUrl(URL_MODS));
   $("#btnSaves")?.addEventListener("click", savesFlow);
-  if (isVodkaSkin()) bindVodkaHome();
   if (isAmericasSkin()) bindAmericasHome();
   if (!isAmericasSkin()) bindVodka8Home();
 }
@@ -2026,7 +1845,7 @@ async function setRuntimeFromCard(path: string) {
       if (res.profile) profile = { ...profile, ...res.profile };
       playCue("click");
       if (page === "home") paint(false); else paint(false);
-      toast(t("t.port_added", { n: path.split(/[\\/]/).pop() || path }), "ok");
+      toast(L("Активный раннер: ", "Active runner: ", "Aktiver Runner: ", "Runner activo: ") + (path.split(/[\\/]/).pop() || path), "ok");
     } else {
       toast(t("t.not_runner"), "warn");
     }
@@ -2324,14 +2143,21 @@ function renderSettings(): string {
         <div class="hint">${esc(L("Все параметры записываются в реальные файлы раннера: settings.ini (upscaler, режим, FG, Reflex, текстуры, качество, frame_rate), options.ini и launcher-config.json VODKA.", "Every option is written into the runner's real files: settings.ini (upscaler, mode, FG, Reflex, textures, quality, frame_rate), options.ini and VODKA launcher-config.json.", "Alle Optionen werden in die echten Dateien des Runners geschrieben: settings.ini (Upscaler, Modus, FG, Reflex, Texturen, Qualität, frame_rate), options.ini und VODKA launcher-config.json.", "Todas las opciones se escriben en los archivos reales del runner: settings.ini (upscaler, modo, FG, Reflex, texturas, calidad, frame_rate), options.ini y launcher-config.json de VODKA."))}</div>
         <div class="row-end"><button class="btn primary glow" id="btnSaveProfile">${esc(t("btn.apply_profile"))}</button></div>
       </div>`;
+  const quickDesc: Record<string, string> = {
+    max: "60 fps · 2000 MB · DLSS performance · 4x FG · −2",
+    speed: "60 fps · 2200 MB · DLSS performance · 2x FG · −2",
+    balance: "40 fps · 3000 MB · DLSS quality · 2x FG · −1",
+    quality: "60 fps · 5000 MB · DLSS quality · 2x FG · full",
+    custom: L("Вернуть стандартные значения", "Reset to defaults", "Auf Standardwerte zurücksetzen", "Restablecer valores predeterminados"),
+  };
+  const quickBtn = (key: string) => `<button class="qbtn" data-q="${key}"><b>${esc(presetDisplayLabel(key))}</b><span>${esc(quickDesc[key] || "")}</span></button>`;
   const quickCard = `<div class="card">
           <div class="card-head"><h3>${esc(t("quick.title"))}</h3></div>
           <div class="quick-list">
-            <button class="qbtn" data-q="speed"><b>${esc(L("Производительность", "Performance", "Leistung", "Rendimiento"))}</b><span>60 fps · 2200 MB · DLSS performance · −2</span></button>
-            <button class="qbtn" data-q="balance"><b>${esc(t("quick.bal"))}</b><span>40 fps · 3000 MB · DLSS quality · −1</span></button>
-            <button class="qbtn" data-q="quality"><b>${esc(t("quick.qual"))}</b><span>60 fps · 5000 MB · DLSS quality · full</span></button>
+            ${PRESET_ORDER.map(quickBtn).join("")}
+            ${quickBtn("custom")}
           </div>
-          <div class="hint" style="margin-top:8px">${esc(L("Не знаете, что выбрать? Нажмите «Автопилот настроек» — лаунчер сам подберёт MAX FPS, BALANCE или QUALITY по вашей видеокарте и ОЗУ.", "Not sure what to pick? Press Auto-tune settings — it chooses MAX FPS, BALANCE or QUALITY from your GPU and RAM.", "Unsicher, was wählen? Drücke Auto-Tuning — es wählt MAX FPS, BALANCE oder QUALITY anhand von GPU und RAM.", "¿No sabes qué elegir? Pulsa Ajuste automático: elige MAX FPS, BALANCE o QUALITY según tu GPU y RAM."))}</div>
+          <div class="hint" style="margin-top:8px">${esc(L("Не знаете, что выбрать? Нажмите «Автопилот настроек» — лаунчер сам подберёт Performance, Balance или Quality по вашей видеокарте и ОЗУ.", "Not sure what to pick? Press Auto-tune settings — it chooses Performance, Balance or Quality from your GPU and RAM.", "Unsicher, was wählen? Drücke Auto-Tuning — es wählt Performance, Balance oder Quality anhand von GPU und RAM.", "¿No sabes qué elegir? Pulsa Ajuste automático: elige Performance, Balance o Quality según tu GPU y RAM."))}</div>
           <div class="row-btns" style="margin-top:12px">
             <button class="btn primary glow" id="btnAutoTune" title="${esc(L("Подберёт пресет по видеокарте и оперативной памяти", "Picks a preset from your GPU and RAM", "Wählt ein Preset anhand von GPU und RAM", "Elige un preset según tu GPU y RAM"))}">${tbIcon("bolt")} ${esc(L("Автопилот настроек", "Auto-tune settings", "Auto-Tuning", "Ajuste automático"))}</button>
           </div>
@@ -2404,28 +2230,7 @@ function syncSegUI() {
   });
 }
 
-function presetExtras(key: "speed" | "balance" | "quality"): Any {
-  const base: Any = { motion_blur: "off", dof: "off", vignette: "off", heat_haze: "off", dark_edges: "off", aim_vignette: "off", rt: "off", vsync: "off" };
-  if (key === "speed") {
-    return { ...base, draw_scale: "75%", crowd_density: "60%", traffic_density: "60%", gfx_preset: "0", dir_shadow: "low", gi: "low", lighting: "low", local_shadow: "low", reflection: "low", particle: "low", volumetrics: "low", water: "low", mirror: "low", bvh: "low", texture_q: "medium", hair: "low", lod_bias: "0", hd_count: "4" };
-  }
-  if (key === "balance") {
-    return { ...base, draw_scale: "85%", crowd_density: "70%", traffic_density: "70%", gfx_preset: "1", dir_shadow: "medium", gi: "low", lighting: "medium", local_shadow: "medium", reflection: "medium", particle: "medium", volumetrics: "low", water: "medium", mirror: "medium", bvh: "medium", texture_q: "high", hair: "medium", lod_bias: "0", hd_count: "4" };
-  }
-  return { ...base, draw_scale: "100%", crowd_density: "85%", traffic_density: "85%", gfx_preset: "2", dir_shadow: "medium", gi: "medium", lighting: "medium", local_shadow: "medium", reflection: "medium", particle: "medium", volumetrics: "medium", water: "medium", mirror: "medium", bvh: "medium", texture_q: "high", hair: "medium", lod_bias: "1", hd_count: "8" };
-}
-
-function presetProfile(key: "speed" | "balance" | "quality"): Any {
-  const core: Any = {
-    speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
-    balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
-    quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
-  }[key];
-  return { ...(core || {}), extra: presetExtras(key) };
-}
-
 async function saveProfileFlow(silent = false) {
-  if (!runtime) { toast(t("t.no_runner"), "warn"); return; }
   try {
     const copy: Any = { ...profile };
     const rangeEl = $("#budgetRange") as HTMLInputElement | null;
@@ -2445,6 +2250,8 @@ async function saveProfileFlow(silent = false) {
         toast(t("profile.saved") + (files.length ? ` · ${files.join(", ")}` : ""), "ok");
         playCue("ok");
       }
+    } else if (!silent) {
+      toast(L("Не удалось сохранить настройки. Проверьте выбранный раннер.", "Could not save settings. Check the selected runner.", "Einstellungen konnten nicht gespeichert werden. Prüfe den gewählten Runner.", "No se pudieron guardar los ajustes. Comprueba el runner seleccionado."), "warn");
     }
   } catch (e) { toast(String(e), "error"); }
 }
@@ -2572,7 +2379,7 @@ function bindSettings() {
       Object.assign(profile, sets[key]);
       await saveProfileFlow(true);
       telemetryEvent("autotune", runtimeKind || "none", key);
-      const label = key === "speed" ? L("Производительность", "Performance", "Leistung", "Rendimiento") : key === "balance" ? t("quick.bal") : t("quick.qual");
+      const label = presetDisplayLabel(key);
       const hint = `${L("Видеокарта", "GPU", "Grafikkarte", "GPU")}: ${g.ok ? g.name : "—"} · VRAM ${vram ? vram + " GB" : "—"} · RAM ${ram ? ram + " GB" : "—"} → ${label}`;
       lastAutoTuneHint = hint;
       toast(L("Автопилот: применён пресет ", "Auto-tune: preset applied ", "Auto-Tuning: Preset angewendet ", "Ajuste automático: preset aplicado ") + label, "ok");
@@ -2590,29 +2397,24 @@ function bindSettings() {
   });
   document.querySelectorAll<HTMLElement>(".qbtn").forEach((b) => {
     b.addEventListener("click", async () => {
-      const q = b.dataset.q;
-      const sets: Record<string, Any> = {
-        speed: presetProfile("speed"),
-        balance: presetProfile("balance"),
-        quality: presetProfile("quality"),
-      };
-      if (q && sets[q]) {
-        Object.assign(profile, sets[q]);
-        await saveProfileFlow(true);
-        toast(t("profile.saved") + " · " + (q === "speed" ? L("Производительность", "Performance", "Leistung", "Rendimiento") : t(q === "balance" ? "quick.bal" : "quick.qual")), "ok");
-        playCue("ok");
-        paint(false);
+      const q = b.dataset.q || "";
+      if (q === "custom") {
+        Object.assign(profile, V8_DEFAULTS);
+        profile.extra = {};
+      } else if ((PRESET_ORDER as string[]).includes(q)) {
+        Object.assign(profile, presetProfile(q as PresetKey));
+      } else {
+        return;
       }
+      await saveProfileFlow(true);
+      toast(t("profile.saved") + " · " + presetDisplayLabel(q), "ok");
+      playCue("ok");
+      paint(false);
     });
   });
 }
 
 // ---------- TOOLS ----------
-function fmtBytes(b: number): string {
-  if (b >= 1073741824) return (b / 1073741824).toFixed(2) + " GB";
-  if (b >= 1048576) return Math.round(b / 1048576) + " MB";
-  return Math.round(b / 1024) + " KB";
-}
 function shaderLine(s: Any): string {
   const name = s.key === "current" ? "LarpX" : s.label;
   if (!s.ok) return `${name} — ${t("sh.nofolder")}`;
@@ -3478,25 +3280,6 @@ async function pollSystem() {
 // ---------- CHAT ----------
 function chatTime(ts: number): string {
   try { return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; }
-}
-
-function mdLite(src: string): string {
-  const codes: string[] = [];
-  let s = esc(src);
-  s = s.replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, (_m, c) => {
-    const i = codes.length;
-    codes.push(`<pre class="chat-code">${String(c).replace(/\n$/, "")}</pre>`);
-    return `\u0001${i}\u0001`;
-  });
-  s = s.replace(/`([^`\n]+)`/g, `<code class="chat-inline">$1</code>`);
-  s = s.replace(/\*\*([^*]+)\*\*/g, `<b>$1</b>`);
-  s = s.replace(/^#{1,4}\s?(.+)$/gm, `<b class="chat-h">$1</b>`);
-  s = s.replace(/^\s*[-•*]\s+(.+)$/gm, `<div class="chat-li">• $1</div>`);
-  s = s.replace(/^\s*(\d+[.)])\s+(.+)$/gm, `<div class="chat-li">$1 $2</div>`);
-  s = s.replace(/\n{2,}/g, `<div class="chat-gap"></div>`);
-  s = s.replace(/\n/g, `<br>`);
-  s = s.replace(/\u0001(\d+)\u0001/g, (_m, i) => codes[Number(i)] || "");
-  return s;
 }
 
 function aiProviderLabel(): string {

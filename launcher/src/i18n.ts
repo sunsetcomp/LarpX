@@ -30,6 +30,7 @@ const D: [string, string, string, string, string, string][] = [
   ["btn.add_port", "＋ Добавить порт", "＋ Add port", "＋ Додати порт", "＋ Port hinzufügen", "＋ Añadir puerto"],
   ["btn.game_folder", "Папка игры…", "Game folder…", "Папка гри…", "Spielordner…", "Carpeta del juego…"],
   ["no_runners", "Раннеры не найдены. Добавь порт или папку с раннером.", "No runners found. Add a port or a runner folder.", "Раннери не знайдені. Додай порт або папку з раннером.", "Keine Runner gefunden. Füge einen Port oder Runner-Ordner hinzu.", "No se encontraron runners. Añade un puerto o carpeta de runner."],
+  ["no_game", "Папка игры не найдена. Укажи её в настройках или выбери перед запуском.", "Game folder not found. Set it in Settings or choose it before launching.", "Папку гри не знайдено. Вкажи її в налаштуваннях або вибери перед запуском.", "Spielordner nicht gefunden. Lege ihn in den Einstellungen fest oder wähle ihn vor dem Start.", "Carpeta del juego no encontrada. Indícala en Ajustes o elígela antes de iniciar."],
   ["active_badge", "АКТИВЕН", "ACTIVE", "АКТИВНИЙ", "AKTIV", "ACTIVO"],
   ["log.title", "Лог игры", "Game log", "Лог гри", "Spiel-Log", "Registro del juego"],
   ["log.empty", "Лога ещё нет", "No log yet", "Логу ще немає", "Noch kein Log", "Aún no hay registro"],

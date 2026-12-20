@@ -119,14 +119,12 @@ fn lua_to_json(value: mlua::Value) -> Value {
         mlua::Value::String(s) => Value::String(s.to_string_lossy().to_string()),
         mlua::Value::Table(t) => {
             let mut entries: Vec<(String, Value, Option<i64>)> = Vec::new();
-            for pair in t.pairs::<mlua::Value, mlua::Value>() {
-                if let Ok((k, v)) = pair {
-                    match &k {
-                        mlua::Value::Integer(i) => entries.push((i.to_string(), lua_to_json(v), Some(*i))),
-                        mlua::Value::String(s) => entries.push((s.to_string_lossy().to_string(), lua_to_json(v), None)),
-                        mlua::Value::Boolean(b) => entries.push((b.to_string(), lua_to_json(v), None)),
-                        _ => entries.push(("value".to_string(), lua_to_json(v), None)),
-                    }
+            for (k, v) in t.pairs::<mlua::Value, mlua::Value>().flatten() {
+                match &k {
+                    mlua::Value::Integer(i) => entries.push((i.to_string(), lua_to_json(v), Some(*i))),
+                    mlua::Value::String(s) => entries.push((s.to_string_lossy().to_string(), lua_to_json(v), None)),
+                    mlua::Value::Boolean(b) => entries.push((b.to_string(), lua_to_json(v), None)),
+                    _ => entries.push(("value".to_string(), lua_to_json(v), None)),
                 }
             }
             let int_entries: Option<BTreeMap<i64, Value>> = entries

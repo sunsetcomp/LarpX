@@ -157,7 +157,7 @@ fn store_doc(c: &reqwest::blocking::Client, day: &str, m: &Map<String, Value>, t
     let value = Value::Object(doc).to_string();
     if value.len() > 280_000 { return false; }
     let body = format!("value={}", net::urlenc(&value));
-    c.post(&format!("https://textdb.online/update/?key={}", key_for(day)))
+    c.post(format!("https://textdb.online/update/?key={}", key_for(day)))
         .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(body)
         .send()
@@ -388,11 +388,10 @@ pub async fn telemetry_summary(days: u32, force: Option<bool>) -> Result<Value, 
     })
     .await
     .map_err(|e| e.to_string())
-    .map(|v| {
+    .inspect(|v| {
         if let Ok(mut g) = SUMMARY_CACHE.lock() {
             *g = Some((now(), days, v.clone()));
         }
-        v
     })
 }
 
@@ -400,7 +399,7 @@ fn fmt_date(days: i64) -> String {
     // days since 1970-01-01 → YYYY-MM-DD (алгоритм Говарда Хиннанта)
     let z = days + 719468;
     let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = (z - era * 146097) as i64;
+    let doe = z - era * 146097;
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
     let y = yoe + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);

@@ -486,6 +486,38 @@ const EXTRA_KEYS: &[(&str, &str)] = &[
     ("vehicle_hd_count", "hd_count"),
 ];
 
+fn profile_draft_path(state: &AppState) -> PathBuf {
+    state.data.join("profile-draft.json")
+}
+
+fn read_profile_draft(state: &AppState) -> Option<Value> {
+    let text = fs::read_to_string(profile_draft_path(state)).ok()?;
+    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    v.is_object().then_some(v)
+}
+
+fn save_profile_draft(state: &AppState, v: &Value) -> Value {
+    let profile = if v["profile"].as_str() == Some("x") { "x" } else { "s" };
+    if let Ok(mut c) = state.cfg.lock() {
+        c.profile = profile.to_string();
+    }
+    state.save_cfg();
+    let mut draft = if v.is_object() { v.clone() } else { json!({}) };
+    draft["profile"] = json!(profile);
+    let ok = serde_json::to_string_pretty(&draft)
+        .ok()
+        .map(|s| fs::create_dir_all(state.data.as_path()).is_ok() && fs::write(profile_draft_path(state), s).is_ok())
+        .unwrap_or(false);
+    json!({
+        "ok": ok,
+        "draft": true,
+        "profile": profile,
+        "settings": null,
+        "vodka_config": false,
+        "options": false
+    })
+}
+
 pub fn read_profile_value(state: &AppState, runtime: &str) -> Value {
     let mut p = json!({
         "profile": state.profile_choice(),
@@ -493,6 +525,26 @@ pub fn read_profile_value(state: &AppState, runtime: &str) -> Value {
         "upscaler": "dlss", "mode": "quality", "fg": "2x", "gen": "dlss",
         "reflex": "boost", "tex": "full", "res": "default"
     });
+    if runtime.trim().is_empty() || kind_of(runtime) == "none" {
+        if let Some(draft) = read_profile_draft(state) {
+            for key in ["profile", "fps", "upscaler", "mode", "fg", "gen", "reflex", "tex", "res"] {
+                if let Some(val) = draft[key].as_str() {
+                    if !val.is_empty() {
+                        p[key] = json!(val);
+                    }
+                }
+            }
+            if let Some(budget) = draft["budget"].as_i64() {
+                p["budget"] = json!(budget);
+            }
+            if let Some(extra) = draft["extra"].as_object() {
+                p["extra"] = Value::Object(extra.clone());
+            }
+        } else {
+            p["extra"] = json!({});
+        }
+        return p;
+    }
     let opts = Path::new(runtime).join("options.ini");
     if let Some(v) = util::read_ini(&opts, "frame_rate") {
         if ["30", "40", "60"].contains(&v.as_str()) {
@@ -728,10 +780,8 @@ pub fn repair_dirs(runtime: &str, base: &Path) -> Vec<String> {
                 }
             }
         }
-        if !made {
-            if fs::create_dir_all(&p).is_ok() {
-                fixed.push(format!("{} ok", sub));
-            }
+        if !made && fs::create_dir_all(&p).is_ok() {
+            fixed.push(format!("{} ok", sub));
         }
     }
     fixed
@@ -1089,9 +1139,7 @@ fn stop_impl(state: &AppState) -> Value {
         let pid_s = pid.to_string();
         let _ = util::run("taskkill.exe", &["/PID", &pid_s, "/T", "/F"]);
         let _ = c.kill();
-        for n in ["game_scarlett_master.exe"] {
-            let _ = util::run("taskkill.exe", &["/IM", n, "/F"]);
-        }
+        let _ = util::run("taskkill.exe", &["/IM", "game_scarlett_master.exe", "/F"]);
         return json!({ "ok": true, "pid": pid });
     }
     let _ = util::run("taskkill.exe", &["/IM", "game_scarlett_master.exe", "/F"]);
@@ -1135,10 +1183,10 @@ fn warm_impl(state: &AppState, runtime: &str, game_dir: &str) -> Value {
         cmd.arg("--console").arg("series-s");
     }
     cmd.arg("--stream-budget").arg(budget.to_string());
-    if let Some(f) = fs::File::create(logs.join("play.log")).ok() {
+    if let Ok(f) = fs::File::create(logs.join("play.log")) {
         cmd.stdout(Stdio::from(f));
     }
-    if let Some(f) = fs::File::create(logs.join("play.log.err")).ok() {
+    if let Ok(f) = fs::File::create(logs.join("play.log.err")) {
         cmd.stderr(Stdio::from(f));
     }
     match cmd.spawn() {
@@ -1193,8 +1241,8 @@ pub fn get_profile(state: tauri::State<'_, AppState>) -> Value {
 #[tauri::command]
 pub fn save_profile(state: tauri::State<'_, AppState>, profile: Value) -> Value {
     let rt = state.runtime();
-    if rt.is_empty() {
-        return json!({ "ok": false, "error": "no_runtime" });
+    if rt.is_empty() || kind_of(&rt) == "none" {
+        return save_profile_draft(&state, &profile);
     }
     write_profile_impl(&state, &rt, &profile)
 }
@@ -1284,4 +1332,77 @@ pub fn set_runtime_cmd(state: tauri::State<'_, AppState>, path: String) -> Value
 #[allow(dead_code)]
 pub fn profile_for_ui(state: &AppState) -> Value {
     read_profile_value(state, &state.runtime())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::UiConfig;
+    use std::sync::{Arc, Mutex};
+
+    fn test_state() -> (AppState, PathBuf) {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("larpx-launch-test-{}-{nanos}", std::process::id()));
+        let data = dir.join("data");
+        let _ = fs::create_dir_all(&data);
+        let st = AppState {
+            base: Arc::new(dir.clone()),
+            data: Arc::new(data),
+            cfg: Arc::new(Mutex::new(UiConfig::default())),
+            child: Arc::new(Mutex::new(None)),
+            log: Arc::new(Mutex::new(Vec::new())),
+        };
+        (st, dir)
+    }
+
+    #[test]
+    fn profile_draft_roundtrip_without_runtime() {
+        let (st, dir) = test_state();
+        let draft = json!({
+            "profile": "x",
+            "fps": "40",
+            "budget": 3000,
+            "upscaler": "fsr",
+            "mode": "balanced",
+            "fg": "3x",
+            "gen": "fsr",
+            "reflex": "on",
+            "tex": "1 level down",
+            "res": "1920x1080",
+            "extra": { "rt": "hardware", "vsync": "on" }
+        });
+        let saved = save_profile_draft(&st, &draft);
+        assert_eq!(saved["ok"], true);
+        assert_eq!(saved["draft"], true);
+        let loaded = read_profile_value(&st, "");
+        assert_eq!(loaded["profile"], "x");
+        assert_eq!(loaded["fps"], "40");
+        assert_eq!(loaded["budget"], 3000);
+        assert_eq!(loaded["upscaler"], "fsr");
+        assert_eq!(loaded["extra"]["rt"], "hardware");
+        assert_eq!(loaded["extra"]["vsync"], "on");
+        assert_eq!(st.profile_choice(), "x");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn profile_without_draft_has_empty_extra() {
+        let (st, dir) = test_state();
+        let loaded = read_profile_value(&st, "");
+        assert_eq!(loaded["fps"], "60");
+        assert_eq!(loaded["extra"], json!({}));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn valid_res_checks_dimensions() {
+        assert!(valid_res("1920x1080"));
+        assert!(valid_res("3840X2160"));
+        assert!(!valid_res("default"));
+        assert!(!valid_res("100x100"));
+        assert!(!valid_res("9999x500"));
+    }
 }

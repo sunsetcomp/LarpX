@@ -4,10 +4,31 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "4.3.1";
+pub const APP_VERSION: &str = "4.4.0";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
+
+pub const VALID_LANGS: &[&str] = &["ru", "en", "de", "es"];
+pub const VALID_THEMES: &[&str] = &["vice", "ember", "violet", "ice", "custom"];
+pub const VALID_SKINS: &[&str] = &["larpx", "vodka", "americas"];
+pub const VALID_PROFILES: &[&str] = &["s", "x"];
+pub const VALID_AI_PROVIDERS: &[&str] = &[
+    "auto",
+    "pollinations",
+    "anymodel",
+    "am/laguna-xs-2.1",
+    "am/nemotron-3.5-lightning-30b-a3b",
+    "am/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "ag/gemini-2.5-flash-lite",
+    "ag/gemini-3.5-flash-lite",
+    "am/nemotron-3-ultra-550b-a55b",
+    "cc/claude-haiku-5-5",
+];
+
+pub fn is_valid_option(value: &str, allowed: &[&str]) -> bool {
+    allowed.contains(&value)
+}
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(default)]
@@ -88,21 +109,24 @@ impl AppState {
             .ok()
             .and_then(|s| serde_json::from_str::<UiConfig>(s.trim_start_matches('\u{feff}')).ok())
             .unwrap_or_default();
-        if !["ru", "en", "de", "es"].contains(&cfg.lang.as_str()) {
+        if !is_valid_option(&cfg.lang, VALID_LANGS) {
             cfg.lang = "en".into();
         }
         if !cfg.lang_migrated {
             cfg.lang = "en".into();
             cfg.lang_migrated = true;
         }
-        if !["vice", "ember", "violet", "ice", "custom"].contains(&cfg.theme.as_str()) {
+        if !is_valid_option(&cfg.theme, VALID_THEMES) {
             cfg.theme = "vice".into();
         }
-        if !["s", "x"].contains(&cfg.profile.as_str()) {
+        if !is_valid_option(&cfg.profile, VALID_PROFILES) {
             cfg.profile = "s".into();
         }
-        if !["larpx", "vodka", "americas"].contains(&cfg.skin.as_str()) {
+        if !is_valid_option(&cfg.skin, VALID_SKINS) {
             cfg.skin = "larpx".into();
+        }
+        if !is_valid_option(&cfg.ai_provider, VALID_AI_PROVIDERS) {
+            cfg.ai_provider = "auto".into();
         }
         let st = Self {
             base: Arc::new(base),

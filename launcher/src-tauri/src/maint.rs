@@ -14,10 +14,10 @@ fn donor_cache(base: &Path, leaf: &str) -> PathBuf {
     }
     for (rp, _, _) in crate::launch::scan_runners(base, false) {
         let p = Path::new(&rp);
-        if p.file_name().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case(leaf)).unwrap_or(false) {
-            if p.join("cache").join("images").is_dir() {
-                return p.join("cache");
-            }
+        if p.file_name().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case(leaf)).unwrap_or(false)
+            && p.join("cache").join("images").is_dir()
+        {
+            return p.join("cache");
         }
     }
     direct.join("cache")
@@ -794,13 +794,30 @@ pub fn crash_summary(state: tauri::State<'_, AppState>) -> Value {
     json!({"ok": true, "reports": files})
 }
 
+pub fn is_safe_url(url: &str) -> bool {
+    let u = url.trim();
+    if !(u.starts_with("https://") || u.starts_with("http://")) || u.len() > 500 || u.len() < 9 {
+        return false;
+    }
+    let rest = if let Some(r) = u.strip_prefix("https://") {
+        r
+    } else if let Some(r) = u.strip_prefix("http://") {
+        r
+    } else {
+        return false;
+    };
+    !rest.is_empty()
+        && !rest.starts_with('/')
+        && !u.chars().any(|c| c.is_control() || c.is_whitespace() || matches!(c, '"' | '<' | '>' | '\\' | '\''))
+}
+
 #[tauri::command]
 pub fn open_url(url: String) -> Value {
     let u = url.trim();
-    if !(u.starts_with("https://") || u.starts_with("http://")) || u.len() > 500 {
+    if !is_safe_url(u) {
         return json!({ "ok": false });
     }
-    let _ = util::run("cmd.exe", &["/C", "start", "", u]);
+    let _ = util::run("rundll32.exe", &["url.dll,FileProtocolHandler", u]);
     json!({ "ok": true })
 }
 
@@ -924,4 +941,28 @@ pub async fn crash_fix(state: tauri::State<'_, AppState>) -> Result<Value, Strin
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn safe_url_allows_http_and_https() {
+        assert!(is_safe_url("https://github.com/sunsetcomp/LarpX"));
+        assert!(is_safe_url("http://example.com/path?a=1&b=2"));
+        assert!(is_safe_url("  https://fluxer.gg/lwgea7Sl  "));
+    }
+
+    #[test]
+    fn safe_url_rejects_dangerous_or_broken_values() {
+        assert!(!is_safe_url(""));
+        assert!(!is_safe_url("javascript:alert(1)"));
+        assert!(!is_safe_url("file:///C:/Windows/System32/calc.exe"));
+        assert!(!is_safe_url("https://example.com/a b"));
+        assert!(!is_safe_url("https://example.com/\ncalc"));
+        assert!(!is_safe_url("https://example.com/\"calc"));
+        assert!(!is_safe_url("https://"));
+        assert!(!is_safe_url(&format!("https://example.com/{}", "a".repeat(600))));
+    }
 }

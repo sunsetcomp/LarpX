@@ -1,5 +1,29 @@
 ﻿# Changelog
 
+## 4.4.0 — 20.12.2026
+
+- **Refactor & cleanup**
+  - Extracted profile presets and matching logic into `launcher/src/presets.ts`; removed duplicated preset maps from the home screen, footer summary, quick presets and auto-tune.
+  - Extracted pure UI helpers into `launcher/src/helpers.ts` (`esc`, `mdLite`, `portInfo`, runner path dedup, `fmtBytes`, `hexRgba`, `sleep`).
+  - Removed dead legacy VODKA home renderer/bindings (`renderHomeVodka`, `bindVodkaHome`, `vkIcon`, `buildSysChip`) and unused CSS/JS leftovers.
+  - Added Vitest test suite (8 tests) for presets and helpers; `npm test` is part of CI.
+- **UI fixes**
+  - «Показать изменения» on Home now shows human-readable localized field names instead of raw keys.
+  - Switching the active runner now shows «Активный раннер: …» instead of the misleading «Порт добавлен».
+  - Footer summary now includes the FPS limit; VRAM decimal formatting follows the selected language.
+  - Settings → Quick presets now has all five profiles: Max FPS, Performance, Balanced, Quality and Custom.
+  - Settings changes on Home/Settings are saved as a draft (`data/profile-draft.json`) even when no runner is selected; the draft is restored on next launch.
+  - Added the missing `no_game` translation key; `check-i18n.mjs` now also checks static `t("...")` keys in source files.
+- **Backend & security**
+  - `open_url` validates URLs and opens them through `rundll32 url.dll,FileProtocolHandler` without `cmd.exe` shell interpolation; added URL safety tests.
+  - Centralised allowed language/theme/skin/profile/AI-provider values in `state.rs`.
+  - Added Rust tests for profile draft round-trip, empty profile state and resolution validation (25 tests total); fixed all clippy warnings — CI now runs clippy with `-D warnings`.
+- **CI, release & docs**
+  - `packages.yml` reads the version from `launcher/package.json` automatically instead of hardcoding it.
+  - Added the CI workflow to the repository (frontend build + tests + i18n, Rust tests + strict clippy, script syntax).
+  - `bump-version.mjs` now also updates `README.md` and `site/index.html`; `build.ps1` finds Node/npm/cargo via `PATH`/`NPM_CMD`; `release.ps1` uses the current release banner.
+  - Updated `ARCHITECTURE.md` for the new modules, tests and security notes.
+
 ## 4.3.1 — 20.12.2026
 
 - **Bug fixes after 4.3.0**:

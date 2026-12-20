@@ -123,7 +123,7 @@ fn connect_tcp() -> std::io::Result<TcpStream> {
         .to_socket_addrs()?
         .filter(|a| matches!(a.ip(), IpAddr::V4(_)))
         .collect();
-    let mut last = std::io::Error::new(std::io::ErrorKind::Other, "no ipv4 address");
+    let mut last = std::io::Error::other("no ipv4 address");
     for a in addrs {
         match TcpStream::connect_timeout(&a, Duration::from_secs(8)) {
             Ok(s) => return Ok(s),

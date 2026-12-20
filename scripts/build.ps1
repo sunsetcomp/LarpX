@@ -3,7 +3,18 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $launcher = Join-Path $root "launcher"
-$env:PATH = "C:\Program Files\nodejs;$env:PATH"
+$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+if ($nodeCmd) { $env:PATH = "$(Split-Path $nodeCmd.Source);$env:PATH" }
+$npm = $env:NPM_CMD
+if (-not $npm) {
+    $npmCmd = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if ($npmCmd) { $npm = $npmCmd.Source }
+    elseif (Test-Path "C:\Program Files\nodejs\npm.cmd") { $npm = "C:\Program Files\nodejs\npm.cmd" }
+    else { throw "npm not found; install Node.js 20+ or set NPM_CMD" }
+}
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "$env:USERPROFILE\.cargo\bin\cargo.exe")) {
+    $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+}
 
 # Optional extra modules: C++ / C# are built when their toolchains are available.
 foreach ($helper in @("tools\cpp\build.ps1", "tools\csharp\build.ps1")) {
@@ -23,9 +34,9 @@ if ($goExe -and (Test-Path $goExe) -and (Test-Path (Join-Path $root "tools\go\bu
 
 Push-Location $launcher
 try {
-    & "C:\Program Files\nodejs\npm.cmd" run build
+    & $npm run build
     if ($LASTEXITCODE -ne 0) { throw "frontend build failed" }
-    & "C:\Program Files\nodejs\npm.cmd" run tauri build
+    & $npm run tauri build
     if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
 } finally {
     Pop-Location

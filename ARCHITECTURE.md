@@ -8,9 +8,12 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 ┌─────────────────────────────────────────────────────────────┐
 │  UI (WebView2)                                              │
 │  launcher/src/main.ts        — страницы, роутинг, состояние │
+│  launcher/src/presets.ts     — пресеты и матчинг (чистые)   │
+│  launcher/src/helpers.ts     — esc/mdLite/пути/формат       │
 │  launcher/src/i18n.ts        — переводы RU/EN/DE/ES         │
 │  launcher/src/aiConfig.ts    — модели ИИ, лимиты (чистые)   │
 │  launcher/src/overlay.ts     — игровой оверлей              │
+│  launcher/src/*.test.ts      — Vitest-тесты чистых модулей  │
 │  launcher/src/style.css      — темы и компоненты            │
 ├─────────────────────────────────────────────────────────────┤
 │  IPC-граница (Tauri invoke)                                 │
@@ -40,7 +43,9 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 - **Экономия токенов**: `buildPcContext` собирает сжатый срез системы (GPU/CPU/RAM, диски, топ VRAM, 3 краша, только важные/последние строки лога) и режется до 1800 символов; в историю уходят 4 последних сообщения; `max_tokens = 700`.
 - **Общий чат**: лёгкое key-value хранилище textdb.online, три ключа (`main`, `pres`, `typ`), опрос раз в 4 секунды. UI рендерит сообщения группами с сохранением прокрутки; админ-панель и мини-профиль — только для владельца (код в `ai_secret.rs`).
 - **Автообновление**: `check_update` (GitHub Releases API) → окно обновления → `update::install_update` (скачивание ZIP, распаковка `tar.exe`, подмена файлов через `update.cmd`, перезапуск).
-- **Безопасность**: твики только HKCU и с бэкапом; сеть — только доверенные хосты; ключи не коммитятся (`.gitignore` исключает `ai_secret.rs`).
+- **Безопасность**: твики только HKCU и с бэкапом; сеть — только доверенные хосты; ключи не коммитятся (`.gitignore` исключает `ai_secret.rs`); `open_url` проверяет `http/https` и открывает ссылки через `rundll32 url.dll,FileProtocolHandler` без shell-интерполяции.
+- **Черновик профиля**: если раннер ещё не выбран, `save_profile` сохраняет настройки в `data/profile-draft.json`, а `read_profile_value` восстанавливает их при следующем запуске; при появлении раннера настройки пишутся в его INI/JSON.
+- **Единые списки настроек**: допустимые языки, темы, скины, профили и AI-провайдеры объявлены в `state.rs` (`VALID_*`) и используются и в `AppState`, и в `save_settings`.
 
 ## Телеметрия
 
@@ -63,11 +68,11 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 
 ## Инфраструктура
 
-- `.github/workflows/ci.yml` — `npm run build`, проверка i18n, `cargo test` и clippy на Windows, синтаксис скриптов (Node).
-- `.github/workflows/pages.yml` — сборка `site/stats.json` и деплой сайта; `.github/workflows/packages.yml` — публикация `@sunsetcomp/larpx-next` в GitHub Packages.
-- `scripts/build.ps1` — сборка exe одной командой.
-- `scripts/bump-version.mjs` — синхронный подъём версии во всех файлах.
-- `scripts/check-i18n.mjs` — проверка переводов (дубли и битые строки).
+- `.github/workflows/ci.yml` — `npm run build`, `npm test`, проверка i18n, `cargo test` и строгий clippy на Windows, синтаксис скриптов (Node).
+- `.github/workflows/pages.yml` — сборка `site/stats.json` и деплой сайта; `.github/workflows/packages.yml` — публикация `@sunsetcomp/larpx-next` в GitHub Packages (версия берётся из `launcher/package.json`).
+- `scripts/build.ps1` — сборка exe одной командой; Node/npm/cargo находятся через `PATH`, `NPM_CMD` или стандартные пути.
+- `scripts/bump-version.mjs` — синхронный подъём версии в коде, `README.md` и `site/index.html`.
+- `scripts/check-i18n.mjs` — проверка переводов: дубли, битые строки и статические ключи `t("...")` в исходниках.
 - `scripts/release.ps1` — упаковка и публикация релиза на GitHub.
 - Шаблоны issue и `.editorconfig` / `.gitignore`.
 
@@ -75,5 +80,5 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 
 1. Любая новая чистая логика — в отдельный модуль (`aiConfig.ts`, `net.rs`, `update.rs`) и с тестом.
 2. Не добавлять ключи/секреты в исходники; для сборки использовать локальный `ai_secret.rs`.
-3. Проверять: `npm run build`, `node scripts/check-i18n.mjs`, `cargo test`.
-4. Версия поднимается только `npm run version:bump -- x.y.z` из `launcher/`.
+3. Проверять: `npm run build`, `npm test`, `node scripts/check-i18n.mjs`, `cargo test`, `cargo clippy -- -D warnings`.
+4. Версия поднимается только `npm run version:bump -- x.y.z` из `launcher/` (обновляет код, README и сайт).
