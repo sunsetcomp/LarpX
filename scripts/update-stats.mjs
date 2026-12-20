@@ -195,7 +195,7 @@ const badgesDir = new URL("badges/", dir);
 await mkdir(badgesDir, { recursive: true });
 await writeFile(new URL("releases.json", badgesDir), badge("releases", stats.releaseCount));
 await writeFile(new URL("downloads.json", badgesDir), badge("downloads", stats.totalDownloads));
-await writeFile(new URL("archives.json", badgesDir), badge("downloads", archives));
+await writeFile(new URL("archives.json", badgesDir), badge("archives", archives));
 await writeFile(new URL("version.json", badgesDir), badge("latest", stats.latestRelease?.tag || "-"));
 
 // Vector overview card rendered directly in the GitHub README (no site visit needed).
