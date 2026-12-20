@@ -12,7 +12,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.3.0";
+const VERSION_FALLBACK = "4.3.1";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -221,14 +221,22 @@ function confirmModal(message: string): Promise<boolean> {
     const box = $("#modalBox") as HTMLElement;
     box.innerHTML = `<div class="modal-text">${esc(message)}</div>
       <div class="modal-actions">
-        <button class="btn ghost" id="mCancel">${esc(t("nav.settings")) ? esc(cancelLabel()) : ""}</button>
+        <button class="btn ghost" id="mCancel">${esc(cancelLabel())}</button>
         <button class="btn primary" id="mOk">${esc(okLabel())}</button>
       </div>`;
     modal.classList.add("open");
+    let settled = false;
+    let onKey = (_e: KeyboardEvent) => {};
     const done = (v: boolean) => {
+      if (settled) return;
+      settled = true;
       modal.classList.remove("open");
+      modal.onclick = null;
+      document.removeEventListener("keydown", onKey);
       resolve(v);
     };
+    onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { playCue("click"); done(false); } };
+    document.addEventListener("keydown", onKey);
     $("#mOk")?.addEventListener("click", () => { playCue("click"); done(true); });
     $("#mCancel")?.addEventListener("click", () => { done(false); });
     modal.onclick = (e: MouseEvent) => { if (e.target === modal) done(false); };
@@ -1697,7 +1705,7 @@ function renderHomeVodka8(): string {
         </section>
         <div class="v8-side-actions">
           <button type="button" class="v8-btn-dark" id="v8Changes">${esc(L(`Показать изменения (${changeCount})`, `Show changes (${changeCount})`, `Änderungen anzeigen (${changeCount})`, `Mostrar cambios (${changeCount})`))}</button>
-          <button type="button" class="v8-btn-text" id="v8Reset">${esc(L("Сбросить раздел", "Reset section", "Bereich zurücksetzen", "Restablecer sección"))}</button>
+          <button type="button" class="v8-btn-text" id="v8Reset">${esc(L("Сбросить настройки", "Reset settings", "Einstellungen zurücksetzen", "Restablecer ajustes"))}</button>
           <div class="v8-changes-note" id="v8ChangesNote" hidden>${esc(changeText)}</div>
         </div>
         <section class="v8-quick-card">
@@ -1759,6 +1767,7 @@ function bindVodka8Home() {
       const key = preset.dataset.v8Preset || "custom";
       if (key === "custom") {
         Object.assign(profile, V8_DEFAULTS);
+        profile.extra = {};
       } else if (presetsMap[key]) {
         Object.assign(profile, presetsMap[key]);
         profile.extra = presetExtras(key === "max" ? "speed" : (key as "speed" | "balance" | "quality"));
@@ -1788,6 +1797,7 @@ function bindVodka8Home() {
     if (runner && runner.dataset.v8Runner) { await setRuntimeFromCard(runner.dataset.v8Runner); return; }
     if (tgt.closest("#v8Reset")) {
       Object.assign(profile, V8_DEFAULTS);
+      profile.extra = {};
       playCue("ok");
       if (runtime) await saveProfileFlow(true);
       toast(L("Настройки сброшены к стандартным", "Settings reset to defaults", "Einstellungen zurückgesetzt", "Ajustes restablecidos"), "ok");
@@ -2290,11 +2300,11 @@ function renderSettings(): string {
   ];
   const tabsHtml = isVodkaSkin()
     ? vkTabs.map(([id, label]) => `<button type="button" class="settings-tab ${settingsSection === id ? "active" : ""}" data-settings-tab="${id}"><span>${esc(label)}</span></button>`).join("")
-    : `<button type="button" class="settings-tab ${settingsSection === "game" ? "active" : ""}" data-settings-tab="game"><span class="settings-tab-ic">${stIcon("game")}</span><span>${esc(L("Game profile", "Game profile", "Spielprofil", "Perfil de juego"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "quick" ? "active" : ""}" data-settings-tab="quick"><span class="settings-tab-ic">${stIcon("quick")}</span><span>${esc(L("Quick presets", "Quick presets", "Schnellprofile", "Ajustes rápidos"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "look" ? "active" : ""}" data-settings-tab="look"><span class="settings-tab-ic">${stIcon("look")}</span><span>${esc(L("Interface", "Interface", "Oberfläche", "Interfaz"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "folders" ? "active" : ""}" data-settings-tab="folders"><span class="settings-tab-ic">${stIcon("folders")}</span><span>${esc(L("Folders", "Folders", "Ordner", "Carpetas"))}</span></button>
-       <button type="button" class="settings-tab ${settingsSection === "extra" ? "active" : ""}" data-settings-tab="extra"><span class="settings-tab-ic">${stIcon("extra")}</span><span>${esc(L("Extra settings", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra"))}</span></button>`;
+    : `<button type="button" class="settings-tab ${settingsSection === "game" ? "active" : ""}" data-settings-tab="game"><span class="settings-tab-ic">${stIcon("game")}</span><span>${esc(L("Профиль игры", "Game profile", "Spielprofil", "Perfil de juego"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "quick" ? "active" : ""}" data-settings-tab="quick"><span class="settings-tab-ic">${stIcon("quick")}</span><span>${esc(L("Быстрые пресеты", "Quick presets", "Schnellprofile", "Ajustes rápidos"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "look" ? "active" : ""}" data-settings-tab="look"><span class="settings-tab-ic">${stIcon("look")}</span><span>${esc(L("Интерфейс", "Interface", "Oberfläche", "Interfaz"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "folders" ? "active" : ""}" data-settings-tab="folders"><span class="settings-tab-ic">${stIcon("folders")}</span><span>${esc(L("Папки", "Folders", "Ordner", "Carpetas"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "extra" ? "active" : ""}" data-settings-tab="extra"><span class="settings-tab-ic">${stIcon("extra")}</span><span>${esc(L("Дополнительно", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra"))}</span></button>`;
   const gameCard = `<div class="card">
         <div class="card-head"><h3>${esc(t("set.profile"))}</h3></div>
         ${seg("profile", pr.profile, [["s", "Series S"], ["x", "Series X"]])}
@@ -2317,7 +2327,7 @@ function renderSettings(): string {
   const quickCard = `<div class="card">
           <div class="card-head"><h3>${esc(t("quick.title"))}</h3></div>
           <div class="quick-list">
-            <button class="qbtn" data-q="speed"><b>${esc(t("quick.max"))}</b><span>60 fps · 2200 MB · DLSS performance · −2</span></button>
+            <button class="qbtn" data-q="speed"><b>${esc(L("Производительность", "Performance", "Leistung", "Rendimiento"))}</b><span>60 fps · 2200 MB · DLSS performance · −2</span></button>
             <button class="qbtn" data-q="balance"><b>${esc(t("quick.bal"))}</b><span>40 fps · 3000 MB · DLSS quality · −1</span></button>
             <button class="qbtn" data-q="quality"><b>${esc(t("quick.qual"))}</b><span>60 fps · 5000 MB · DLSS quality · full</span></button>
           </div>
@@ -2387,7 +2397,7 @@ function renderSettings(): string {
 }
 
 function syncSegUI() {
-  document.querySelectorAll<HTMLElement>(".seg").forEach((s) => {
+  document.querySelectorAll<HTMLElement>(".seg[data-field]").forEach((s) => {
     const f = s.dataset.field || "";
     const v = String((profile as Any)[f] ?? "");
     s.querySelectorAll<HTMLElement>("button").forEach((b) => b.classList.toggle("on", b.dataset.val === v));
@@ -2447,7 +2457,7 @@ function bindSettings() {
       paint(false);
     });
   });
-  document.querySelectorAll<HTMLElement>(".seg button").forEach((b) => {
+  document.querySelectorAll<HTMLElement>(".seg[data-field] button").forEach((b) => {
     b.addEventListener("click", () => {
       const segEl = b.closest(".seg") as HTMLElement;
       const f = segEl.dataset.field || "";
@@ -2502,7 +2512,7 @@ function bindSettings() {
     });
   };
   bindChk("#chkSound", "sound", (v) => { $("#btnSound")?.classList.toggle("off", !v); });
-  bindChk("#chkVideo", "video", () => updateVideo());
+  bindChk("#chkVideo", "video", (v) => { updateVideo(); $("#btnVideo")?.classList.toggle("off", !v); });
   bindChk("#chkOvAuto", "overlay_autostart");
   bindChk("#chkPriority", "launch_priority");
   bindChk("#chkAutoTrim", "auto_trim");
@@ -2562,7 +2572,7 @@ function bindSettings() {
       Object.assign(profile, sets[key]);
       await saveProfileFlow(true);
       telemetryEvent("autotune", runtimeKind || "none", key);
-      const label = key === "speed" ? t("quick.max") : key === "balance" ? t("quick.bal") : t("quick.qual");
+      const label = key === "speed" ? L("Производительность", "Performance", "Leistung", "Rendimiento") : key === "balance" ? t("quick.bal") : t("quick.qual");
       const hint = `${L("Видеокарта", "GPU", "Grafikkarte", "GPU")}: ${g.ok ? g.name : "—"} · VRAM ${vram ? vram + " GB" : "—"} · RAM ${ram ? ram + " GB" : "—"} → ${label}`;
       lastAutoTuneHint = hint;
       toast(L("Автопилот: применён пресет ", "Auto-tune: preset applied ", "Auto-Tuning: Preset angewendet ", "Ajuste automático: preset aplicado ") + label, "ok");
@@ -2589,7 +2599,7 @@ function bindSettings() {
       if (q && sets[q]) {
         Object.assign(profile, sets[q]);
         await saveProfileFlow(true);
-        toast(t("profile.saved") + " · " + t(q === "speed" ? "quick.max" : q === "balance" ? "quick.bal" : "quick.qual"), "ok");
+        toast(t("profile.saved") + " · " + (q === "speed" ? L("Производительность", "Performance", "Leistung", "Rendimiento") : t(q === "balance" ? "quick.bal" : "quick.qual")), "ok");
         playCue("ok");
         paint(false);
       }

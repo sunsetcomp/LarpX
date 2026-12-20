@@ -1,5 +1,16 @@
 ﻿# Changelog
 
+## 4.3.1 — 20.12.2026
+
+- **Bug fixes after 4.3.0**:
+  - Fixed **Settings → Interface** skin and theme switches: the generic game-profile segment handler no longer intercepts `#segSkin` / `#segTheme`, so switching the interface design or theme no longer writes an empty `profile[""]` field or resets the active highlight.
+  - Fixed **Russian Settings tab labels** — «Профиль игры», «Быстрые пресеты», «Интерфейс», «Папки», «Дополнительно» are now shown in Russian instead of falling back to English.
+  - Fixed the **Quick presets / Auto-tune label mismatch**: the `speed` preset (60 fps, 2200 MB, DLSS Performance) is now labelled **Performance / Производительность** instead of MAX FPS, matching the applied values in v8 Home.
+  - Fixed **Settings → Interface → Video** checkbox not syncing the top-bar video button state after toggling.
+  - Fixed **Home reset / Custom preset** leaving old `extra` graphics values behind — resetting settings now also clears `profile.extra`, and the button is renamed to «Сбросить настройки / Reset settings».
+  - Fixed **confirmation dialogs**: corrected the malformed Cancel button label, added Escape-to-close, and prevented duplicate resolution / stale backdrop handlers.
+- Version **4.3.1**; TypeScript typecheck, i18n check, Rust tests (20) and frontend build pass.
+
 ## 4.3.0 — 19.12.2026
 
 - **Single-window design update** — the whole launcher is rebuilt around a new single-window layout. Top navigation with white active tab pills (**HOME / SETTINGS / RUNNERS / TOOLS / COMMUNITY**), a secondary sub-tab row, Fluxer/GitHub buttons, compact utility icons, and a bottom status bar with **v4.3.0 · Check for updates**, “All set to play” summary and a large white **▶ PLAY** split button.
