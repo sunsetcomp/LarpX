@@ -180,4 +180,82 @@ const stats = {
 const dir = new URL("../site/", import.meta.url);
 await mkdir(dir, { recursive: true });
 await writeFile(new URL("stats.json", dir), JSON.stringify(stats, null, 2) + "\n");
-console.log(`stats.json updated: ${stats.releaseCount} releases, ${stats.totalDownloads} downloads, latest ${stats.latestRelease?.tag || "-"}`);
+
+// Auto-updating shields.io endpoint badges (served from GitHub Pages by pages.yml).
+const badge = (label, message) => JSON.stringify({
+  schemaVersion: 1,
+  label,
+  message: String(message),
+  color: "34d399",
+  labelColor: "0e7490",
+  style: "for-the-badge",
+}) + "\n";
+const archives = mapped.reduce((sum, r) => sum + r.assets.filter((a) => /\.(zip|7z|rar|exe)$/i.test(a.name)).reduce((x, a) => x + a.downloads, 0), 0);
+const badgesDir = new URL("badges/", dir);
+await mkdir(badgesDir, { recursive: true });
+await writeFile(new URL("releases.json", badgesDir), badge("releases", stats.releaseCount));
+await writeFile(new URL("downloads.json", badgesDir), badge("downloads", stats.totalDownloads));
+await writeFile(new URL("archives.json", badgesDir), badge("downloads", archives));
+await writeFile(new URL("version.json", badgesDir), badge("latest", stats.latestRelease?.tag || "-"));
+
+// Vector overview card rendered directly in the GitHub README (no site visit needed).
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => {
+  const v = Number(n || 0);
+  if (v >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (v >= 1e4) return (v / 1e3).toFixed(1).replace(/\.0$/, "") + "k";
+  return v.toLocaleString("en-US");
+};
+const tel = stats.telemetry || {};
+const latestTag = stats.latestRelease?.tag || "-";
+const latestDate = stats.latestRelease?.publishedAt ? new Date(stats.latestRelease.publishedAt).toISOString().slice(0, 10) : "-";
+const topReleases = mapped.slice(0, 4);
+const maxDl = Math.max(1, ...topReleases.map((r) => r.downloads || 0));
+const releaseRows = topReleases.map((r, i) => {
+  const y = 186 + i * 26;
+  const w = Math.max(6, Math.round(((r.downloads || 0) / maxDl) * 190));
+  return `<text x="492" y="${y}" fill="#cbd5e1" font-size="12" font-family="Segoe UI, Arial, sans-serif" font-weight="700">${esc(r.tag)}</text>` +
+    `<rect x="568" y="${y - 11}" width="190" height="10" rx="5" fill="#162033"/>` +
+    `<rect x="568" y="${y - 11}" width="${w}" height="10" rx="5" fill="#34d399"/>` +
+    `<text x="858" y="${y}" fill="#f8fafc" font-size="12" font-family="Segoe UI, Arial, sans-serif" text-anchor="end">${fmt(r.downloads)}</text>`;
+}).join("");
+const overview = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-label="LarpX Next live statistics">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#080d1a"/><stop offset="1" stop-color="#05070f"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+    <radialGradient id="glow" cx="0.84" cy="0.08" r="0.6"><stop offset="0" stop-color="#34d399" stop-opacity=".22"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="960" height="330" rx="22" fill="url(#bg)"/>
+  <rect width="960" height="330" rx="22" fill="url(#glow)"/>
+  <rect x="1" y="1" width="958" height="328" rx="21" fill="none" stroke="#34d399" stroke-opacity=".35"/>
+  <circle cx="46" cy="44" r="20" fill="url(#accent)"/>
+  <text x="46" y="52" text-anchor="middle" font-size="19" font-weight="800" fill="#04130e" font-family="Segoe UI, Arial, sans-serif">LX</text>
+  <text x="78" y="42" fill="#f8fafc" font-size="22" font-weight="800" font-family="Segoe UI, Arial, sans-serif">LarpX Next live statistics</text>
+  <text x="78" y="61" fill="#94a3b8" font-size="12" font-family="Segoe UI, Arial, sans-serif">GTA VI Recomp launcher · auto-updated ${esc(stats.generatedAt.slice(0, 10))}</text>
+  <text x="894" y="44" text-anchor="end" fill="#34d399" font-size="14" font-weight="800" font-family="Segoe UI, Arial, sans-serif">${esc(latestTag)}</text>
+  <text x="894" y="61" text-anchor="end" fill="#94a3b8" font-size="11" font-family="Segoe UI, Arial, sans-serif">latest · ${esc(latestDate)}</text>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="28" y="86" width="190" height="104" rx="14" fill="#34d399" fill-opacity=".13" stroke="#34d399" stroke-opacity=".4"/>
+    <text x="46" y="112" fill="#34d399" font-size="10" font-weight="800" letter-spacing="1.5">DOWNLOADS</text>
+    <text x="46" y="152" fill="#f8fafc" font-size="38" font-weight="800">${fmt(stats.totalDownloads)}</text>
+    <text x="46" y="174" fill="#cbd5e1" font-size="11">all assets · ${fmt(archives)} archives</text>
+    <rect x="234" y="86" width="150" height="104" rx="14" fill="#0b1220" stroke="#34d399" stroke-opacity=".22"/>
+    <text x="250" y="112" fill="#34d399" font-size="10" font-weight="800" letter-spacing="1.5">RELEASES</text>
+    <text x="250" y="152" fill="#f8fafc" font-size="36" font-weight="800">${fmt(stats.releaseCount)}</text>
+    <text x="250" y="174" fill="#cbd5e1" font-size="11">published</text>
+    <rect x="400" y="86" width="150" height="104" rx="14" fill="#0b1220" stroke="#fb923c" stroke-opacity=".3"/>
+    <text x="416" y="112" fill="#fb923c" font-size="10" font-weight="800" letter-spacing="1.5">STARS</text>
+    <text x="416" y="152" fill="#f8fafc" font-size="36" font-weight="800">${fmt(stats.repo.stars)}</text>
+    <text x="416" y="174" fill="#cbd5e1" font-size="11">${fmt(stats.repo.forks)} forks · ${fmt(stats.repo.watchers)} watchers</text>
+    <rect x="566" y="86" width="366" height="104" rx="14" fill="#0b1220" stroke="#34d399" stroke-opacity=".22"/>
+    <text x="584" y="112" fill="#34d399" font-size="10" font-weight="800" letter-spacing="1.5">COMMUNITY TELEMETRY · LAST 14 DAYS</text>
+    <text x="584" y="152" fill="#f8fafc" font-size="30" font-weight="800">${fmt(tel.totalUnique)} <tspan font-size="14" fill="#cbd5e1" font-weight="600">devices</tspan>  ${fmt(tel.installs)} <tspan font-size="14" fill="#cbd5e1" font-weight="600">installs</tspan></text>
+    <text x="584" y="174" fill="#cbd5e1" font-size="11">${fmt(tel.opens)} launcher opens · anonymous, no personal data</text>
+  </g>
+  <text x="492" y="218" fill="#34d399" font-size="10" font-weight="800" letter-spacing="1.5" font-family="Segoe UI, Arial, sans-serif">DOWNLOADS BY RELEASE</text>
+  ${releaseRows}
+  <text x="894" y="312" text-anchor="end" fill="#94a3b8" font-size="10" font-family="Segoe UI, Arial, sans-serif">updated automatically by GitHub Actions · sunsetcomp/LarpX</text>
+</svg>
+`;
+await writeFile(new URL("overview.svg", badgesDir), overview);
+console.log(`stats.json + badges + overview.svg updated: ${stats.releaseCount} releases, ${stats.totalDownloads} downloads (${archives} archives), latest ${stats.latestRelease?.tag || "-"}`);
