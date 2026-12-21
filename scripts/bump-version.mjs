@@ -45,6 +45,8 @@ const docTargets = [
   ["site/index.html", /(Recomp )\d+\.\d+\.\d+/g, `$1${version}`, false],
   ["site/index.html", /("softwareVersion": ")\d+\.\d+\.\d+(")/, `$1${version}$2`, false],
   ["site/index.html", /(<span class="promo-tag"><i><\/i> )\d+\.\d+\.\d+( ·)/, `$1${version}$2`, false],
+  ["site/index.html", /(data-bind="latest-tag">v?)\d+\.\d+(?:\.\d+)?(?:\.x)?(<\/span>)/g, `$1${version}$2`, false],
+  ["site/index.html", /LarpXNext(?:-\d+\.\d+\.\d+)?-win64\.zip/g, `LarpXNext-${version}-win64.zip`, false],
 ];
 for (const [rel, re, replacement, required] of docTargets) {
   const file = path.join(root, rel);

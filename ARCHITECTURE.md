@@ -23,7 +23,7 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 │  state.rs     — AppState, UiConfig, пути, версия            │
 │  launch.rs    — поиск раннеров/игры, запуск, профиль        │
 │  maint.rs     — диски, шейдеры, целостность, обновления     │
-│  tweaks.rs    — 341 твик HKCU, бэкап и откат                │
+│  tweaks.rs    — 339 твиков HKCU, бэкап и откат                │
 │  sys.rs       — GPU/CPU/RAM, процессы, оверлеи              │
 │  community.rs — общий чат (textdb.online, polling)          │
 │  telemetry.rs — продуктовая телеметрия, DAU/WAU/MAU, сводка │

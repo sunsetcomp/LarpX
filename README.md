@@ -1,4 +1,4 @@
-﻿# LarpX Next 4.4.0
+﻿# LarpX Next 4.5.0
 
 ![LarpX Next — main window](screenshot-home.png)
 
@@ -67,7 +67,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **General chat**: real-time over MQTT, history survives restarts and updates, reactions, replies, online counter, typing indicator, mini-profiles, moderation, anti-flood. Motivation system: XP and levels, daily streak, daily bonus, daily quests, question of the day, achievements and a chat leaderboard.
 - **Settings**: Series S/X profiles, FPS, streaming budget, upscaler, FG, 17 extra `settings.ini` parameters, game and runner folders, languages **EN / RU / DE / ES** (with country flags), themes. **English is the default interface language.**
 - **Tools**: shaders and cache, file integrity, disks, processes and VRAM, overlays, presets, crash diagnostics, reports.
-- **Tweaks**: 341 HKCU-only tweaks with backup and rollback.
+- **Tweaks**: 339 HKCU-only tweaks with backup and rollback.
 - **Overlay**: separate click-through window over the game (GPU, temperature, VRAM, CPU, RAM, FPS sparkline).
 - **Auto-updates**: checks for new versions on GitHub, shows an update window, downloads and installs directly in the launcher.
 - **Community & news**: **Fluxer** server button and invite popup, news feed, **public Statistics page** (GitHub download/repo counters, local game sessions, product-telemetry dashboard: unique devices, DAU/WAU/MAU, peak online, versions, platforms, runners, events) and **logs**.

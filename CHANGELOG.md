@@ -1,5 +1,19 @@
 ﻿# Changelog
 
+## 4.5.0 — 21.12.2026
+
+- **Bug fixes**
+  - Fixed the unique-users counter in Statistics: `register_user` now passes `{ userId: ... }` (Tauri camelCase) instead of `user_id`, so the backend actually receives the device ID and the shared counter updates.
+  - Fixed the overlay defaulting to Russian when `larpx.lang` was missing — it now defaults to English, matching the launcher default. Changing language, theme, custom palette or skin now reloads an open overlay so it doesn't stay on old labels/colors.
+  - Fixed stale `4.3.x` version placeholders and the old unversioned archive name in the site FAQ (`LarpXNext-4.5.0-win64.zip`).
+  - Corrected the current tweak count in README, ARCHITECTURE and the site: **339 HKCU tweaks** (actual `data/tweaks.json`; the old 341 figure predated removing two ineffective tweaks in 4.2.0).
+  - Fixed release tooling: `release.ps1` now picks the version-specific `release-banner-<version>.png` (new `release-banner-450.png`) with fallbacks; `bump-version.mjs` now updates site version placeholders and the `LarpXNext-<version>-win64.zip` filename automatically.
+  - Updated the release banner and site OG image for 4.5.0.
+- **Code quality**
+  - Removed unused imports, dead variables and unused UI helpers from `main.ts` and `overlay.ts`.
+  - Enabled `noUnusedLocals` and `noUnusedParameters` in `launcher/tsconfig.json` — dead code now fails the TypeScript build and CI.
+- Version **4.5.0**; TypeScript build, Vitest (8 tests), i18n check, Rust tests (25) and strict clippy pass.
+
 ## 4.4.0 — 20.12.2026
 
 - **Refactor & cleanup**

@@ -12,9 +12,10 @@ $repo = "sunsetcomp/LarpX"
 $out = Join-Path $env:TEMP "gigatool\rel$($Version.Replace('.',''))"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path "$out\app\data", "$out\srcroot\launcher\src-tauri" -Force | Out-Null
-$banner = "$root\release-banner-440.png"
-if (-not (Test-Path $banner)) { $banner = "$root\release-banner-430.png" }
-if (-not (Test-Path $banner)) { $banner = "$root\release-banner.png" }
+$compact = $Version.Replace(".", "")
+$banner = @("$root\release-banner-$compact.png", "$root\release-banner-440.png", "$root\release-banner-430.png") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $banner) { $banner = "$root\release-banner.png" }
+if (-not (Test-Path $banner)) { throw "release banner not found" }
 Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png", "$root\screenshot-en.png" "$out\app\" -Force
 Copy-Item $banner "$out\app\release-banner.png" -Force
 foreach ($x in "tweaks.json", "lang", "presets", "saves", "plugins") {
