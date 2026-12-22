@@ -807,6 +807,41 @@ pub fn crash_summary(state: tauri::State<'_, AppState>) -> Value {
     json!({"ok": true, "reports": files})
 }
 
+/// Домены, которые лаунчер использует для обновлений, чата и сообщества.
+/// Проверка идёт через тот же IPv4-клиент, что и остальная сеть (`net::client`).
+pub const NET_CHECK_TARGETS: &[(&str, &str)] = &[
+    ("GitHub API", "https://api.github.com/rate_limit"),
+    ("TextDB", "https://textdb.online/"),
+    ("Fluxer", "https://fluxer.gg/"),
+];
+
+pub fn net_check() -> Value {
+    let ua = format!("LarpXNext/{}", crate::state::APP_VERSION);
+    let mut rows: Vec<Value> = Vec::new();
+    for (name, url) in NET_CHECK_TARGETS {
+        let t0 = std::time::Instant::now();
+        let status = crate::net::client(4, Some(&ua))
+            .get(*url)
+            .send()
+            .map(|r| r.status().as_u16())
+            .unwrap_or(0);
+        rows.push(json!({
+            "name": name,
+            "ok": status != 0,
+            "status": status,
+            "ms": t0.elapsed().as_millis() as u64,
+        }));
+    }
+    json!({ "ok": true, "targets": rows })
+}
+
+#[tauri::command]
+pub async fn net_check_cmd() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(net_check)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 pub fn is_safe_url(url: &str) -> bool {
     let u = url.trim();
     if !(u.starts_with("https://") || u.starts_with("http://")) || u.len() > 500 || u.len() < 9 {
@@ -990,5 +1025,18 @@ mod tests {
         assert!(!valid_preset_file("sub\\settings.ini"));
         assert!(!valid_preset_file(""));
         assert!(!valid_preset_file("notes.txt"));
+    }
+
+    #[test]
+    fn net_check_targets_are_unique_https() {
+        let mut names: Vec<&str> = NET_CHECK_TARGETS.iter().map(|(n, _)| *n).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), NET_CHECK_TARGETS.len());
+        for (name, url) in NET_CHECK_TARGETS {
+            assert!(!name.is_empty());
+            assert!(url.starts_with("https://"), "{url}");
+            assert!(is_safe_url(url));
+        }
     }
 }

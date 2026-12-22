@@ -442,6 +442,7 @@ fn main() {
             maint::crash_diag,
             maint::crash_fix,
             maint::self_diagnostics,
+            maint::net_check_cmd,
             maint::crash_summary,
             // extra language helpers
             extras::extra_status,

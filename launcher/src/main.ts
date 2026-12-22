@@ -14,7 +14,7 @@ import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath,
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.6.0";
+const VERSION_FALLBACK = "4.7.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -3191,7 +3191,7 @@ function renderDiagCard(): string {
   if (!d) return "";
   if (!d.ok) return `<div class="card diag-card"><div class="card-head"><h3>${esc(L("Диагностика установки", "Install diagnostics", "Installationsdiagnose", "Diagnóstico"))}</h3></div><div class="warn-block">${esc(String(d.error || "?"))}</div></div>`;
   const checks = (d.checks || []).map((c: Any) => `<span class="diag-chip ${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✕"} ${esc(c.name)}</span>`).join("");
-  const copyBtn = `<button class="btn ghost" id="btnDiagCopy">${esc(L("Скопировать отчёт", "Copy report", "Bericht kopieren", "Copiar informe"))}</button>`;
+  const copyBtn = `<button class="btn ghost" id="btnNetCheck">${esc(L("Проверить сеть", "Check network", "Netz prüfen", "Comprobar red"))}</button><button class="btn ghost" id="btnDiagCopy">${esc(L("Скопировать отчёт", "Copy report", "Bericht kopieren", "Copiar informe"))}</button>`;
   return `<div class="card diag-card">
     <div class="card-head"><h3>${esc(L("Диагностика установки", "Install diagnostics", "Installationsdiagnose", "Diagnóstico de instalación"))}</h3>${copyBtn}</div>
     <div class="diag-row"><span>${esc(L("Версия", "Version", "Version", "Versión"))}</span><b>v${esc(d.version || version)}</b></div>
@@ -3199,10 +3199,22 @@ function renderDiagCard(): string {
     <div class="diag-row"><span>${esc(L("Раннер", "Runner", "Runner", "Runner"))}</span><b>${esc(d.runtime_kind || "none")} · ${esc(d.runtime || "—")}</b></div>
     <div class="diag-row"><span>${esc(L("Папка игры", "Game folder", "Spielordner", "Carpeta del juego"))}</span><b>${esc(d.game_dir || "—")} ${d.game_ok ? "✓" : "✕"}</b></div>
     <div class="diag-chips">${checks}</div>
+    <div class="diag-chips" id="netCheckRow"></div>
     <div class="hint">${esc(L("Отчёт содержит только пути и версии — без личных данных.", "The report contains only paths and versions — no personal data.", "Der Bericht enthält nur Pfade und Versionen — keine persönlichen Daten.", "El informe solo contiene rutas y versiones — sin datos personales."))}</div>
   </div>`;
 }
 function bindDiag() {
+  $("#btnNetCheck")?.addEventListener("click", async () => {
+    const row = $("#netCheckRow");
+    if (row) row.innerHTML = `<span class="diag-chip">…</span>`;
+    try {
+      const res: Any = await invite("net_check_cmd");
+      const rows: Any[] = Array.isArray(res?.targets) ? res.targets : [];
+      if (row) row.innerHTML = rows.map((r: Any) => `<span class="diag-chip ${r.ok ? "ok" : "bad"}">${r.ok ? "✓" : "✕"} ${esc(r.name)}${r.ok ? ` · ${esc(r.ms)} ms` : ""}</span>`).join("");
+    } catch (e) {
+      if (row) row.innerHTML = `<span class="diag-chip bad">✕ ${esc(String(e))}</span>`;
+    }
+  });
   $("#btnDiagCopy")?.addEventListener("click", async () => {
     const d = diagData; if (!d) return;
     const text = JSON.stringify({ version: d.version, os: d.os, arch: d.arch, runtime_kind: d.runtime_kind, runtime: d.runtime, game_dir: d.game_dir, game_ok: d.game_ok, checks: d.checks, data: d.data }, null, 2);

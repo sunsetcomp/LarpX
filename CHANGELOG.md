@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 4.7.0 — 22.12.2026
+
+- **New: network check in install diagnostics**
+  - Added `net_check_cmd` (Rust, `maint.rs`): checks reachability and latency of the services the launcher uses (GitHub API, TextDB, Fluxer) through the shared IPv4 client (`net::client`, 4 s timeout) and returns status and milliseconds per host.
+  - The "Install diagnostics" card on Tools now has a "Check network" button that shows a ✓/✕ chip with latency for every host.
+  - Added a Rust test for the target list (`net_check_targets_are_unique_https`).
+- Version **4.7.0**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
+
 ## 4.6.0 — 22.12.2026
 
 - **Bug fixes**
