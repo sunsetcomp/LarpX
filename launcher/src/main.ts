@@ -14,7 +14,7 @@ import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath,
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.5.0";
+const VERSION_FALLBACK = "4.6.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -1011,8 +1011,9 @@ function renderSideUpdate() {
   if (vkVer) vkVer.textContent = "v" + version;
   const vkUpd = $("#vkUpdate");
   if (vkUpd) {
+    const latest = String(updateInfo.latest || "").replace(/^v/, "");
     vkUpd.classList.toggle("has", !!updateInfo.has);
-    vkUpd.textContent = updateInfo.has ? "v" + version : "v" + version;
+    vkUpd.textContent = updateInfo.has && latest ? "v" + latest : "v" + version;
   }
 }
 
@@ -1187,10 +1188,9 @@ function deviceId(): string {
 async function loadStats() {
   statsLoading = true;
   uniqueLoading = true;
-  const liveUsers = uchatUsers.size;
   const [sRes, uRes]: any[] = await Promise.allSettled([
     invite("stats_cmd"),
-    liveUsers > 0 ? Promise.resolve({ ok: true, count: liveUsers }) : invite("register_user", { userId: deviceId() }),
+    invite("register_user", { userId: deviceId() }),
   ]);
   statsData = sRes && sRes.status === "fulfilled" ? sRes.value : { ok: false, code: 0, error: String(sRes && sRes.reason) };
   const reg = uRes && uRes.status === "fulfilled" ? uRes.value : null;

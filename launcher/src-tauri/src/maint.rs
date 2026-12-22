@@ -472,15 +472,25 @@ fn settings_targets(state: &AppState, runtime: &str) -> Vec<PathBuf> {
     out
 }
 
+fn valid_preset_file(file: &str) -> bool {
+    !file.is_empty()
+        && file != "."
+        && !file.contains('/')
+        && !file.contains('\\')
+        && !file.contains("..")
+        && file.to_ascii_lowercase().ends_with(".ini")
+        && file.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+}
+
 #[tauri::command]
 pub async fn vault_apply(state: tauri::State<'_, AppState>, file: String) -> Result<Value, String> {
     let st = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        if file.is_empty() || !file.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.') {
+        if !valid_preset_file(&file) {
             return json!({ "ok": false, "error": "bad_name" });
         }
         let src = st.data.join("presets").join(&file);
-        if !src.exists() {
+        if !src.is_file() {
             return json!({ "ok": false, "error": "not_found" });
         }
         let rt = st.runtime();
@@ -488,7 +498,10 @@ pub async fn vault_apply(state: tauri::State<'_, AppState>, file: String) -> Res
         if targets.is_empty() {
             return json!({ "ok": false, "error": "no_settings" });
         }
-        let content = fs::read(&src).unwrap_or_default();
+        let content = match fs::read(&src) {
+            Ok(c) => c,
+            Err(e) => return json!({ "ok": false, "error": e.to_string() }),
+        };
         let stamp = util::ts();
         let mut log: Vec<String> = Vec::new();
         let mut applied = 0;
@@ -964,5 +977,18 @@ mod tests {
         assert!(!is_safe_url("https://example.com/\"calc"));
         assert!(!is_safe_url("https://"));
         assert!(!is_safe_url(&format!("https://example.com/{}", "a".repeat(600))));
+    }
+
+    #[test]
+    fn preset_vault_only_accepts_ini_file_names() {
+        assert!(valid_preset_file("settings.ini"));
+        assert!(valid_preset_file("settings-1.ini"));
+        assert!(!valid_preset_file(".."));
+        assert!(!valid_preset_file("."));
+        assert!(!valid_preset_file("../settings.ini"));
+        assert!(!valid_preset_file("sub/settings.ini"));
+        assert!(!valid_preset_file("sub\\settings.ini"));
+        assert!(!valid_preset_file(""));
+        assert!(!valid_preset_file("notes.txt"));
     }
 }

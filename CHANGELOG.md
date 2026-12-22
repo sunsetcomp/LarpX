@@ -1,5 +1,15 @@
 ﻿# Changelog
 
+## 4.6.0 — 22.12.2026
+
+- **Bug fixes**
+  - Fixed the unique-users counter in Statistics: `register_user` is no longer skipped when the shared chat already shows live users, so the device is always registered and the counter stays consistent.
+  - Fixed the update badge in the side panel (`#vkUpdate`): when an update is available it now shows the new version instead of repeating the installed one.
+  - Fixed the preset vault (`vault_apply`): only real `.ini` files from `data/presets` are accepted; names like `..`, `.` or paths are rejected, and a read error aborts the apply. Previously a bad name could pass validation, resolve to the `data` folder and overwrite `settings.ini` with empty content.
+- **Tests**
+  - Added a Rust test for preset vault file-name validation (`preset_vault_only_accepts_ini_file_names`).
+- Version **4.6.0**; TypeScript build, Vitest (8 tests), i18n check, Rust tests (26) and strict clippy pass.
+
 ## 4.5.0 — 21.12.2026
 
 - **Bug fixes**
