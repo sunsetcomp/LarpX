@@ -225,9 +225,22 @@ function updateVerdict(util: number, cpu: number) {
   }
 }
 
+let ovGpuInfo: Any | null = null;
+let ovGpuAt = 0;
+
 async function tickSys() {
   try {
-    const info: Any = await invoke("system_info");
+    const nowMs = Date.now();
+    if (!ovGpuInfo || nowMs - ovGpuAt > 2500) {
+      try { ovGpuInfo = await invoke("system_info"); ovGpuAt = nowMs; } catch { /* keep last */ }
+    }
+    let quick: Any | null = null;
+    try { quick = await invoke("quick_metrics"); } catch { /* ignore */ }
+    const info: Any = Object.assign({}, ovGpuInfo || {}, quick ? {
+      cpu_pct: quick.cpu,
+      ram_used_gb: quick.ram_used,
+      ram_total_gb: quick.ram_total,
+    } : {});
     const g: Any = info?.gpu || {};
     const gpuOk = !!g.ok;
     const u = gpuOk ? Number(g.util) : NaN;

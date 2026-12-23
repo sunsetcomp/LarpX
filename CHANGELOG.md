@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 4.7.3 — 23.12.2026
+
+- **Internal performance**
+  - `sys::tasklist` now enumerates processes through the Win32 Toolhelp32 API (`CreateToolhelp32Snapshot` + `GetProcessMemoryInfo`) instead of spawning `tasklist.exe` — the Tools / TURBO process list opens without a console process spawn.
+  - `processes_cmd` became an async command running on `spawn_blocking` (no UI-thread blocking).
+  - In-game overlay: CPU/RAM come from the lightweight `quick_metrics` every 1.5 s; the heavier `system_info` (nvidia-smi) is refreshed at most every 2.5 s and reused in between.
+- Version **4.7.3**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
+
 ## 4.7.2 — 23.12.2026
 
 - **Performance & animations**

@@ -14,26 +14,63 @@ pub const BOOST_SAFE: &[&str] = &[
     "msedgewebview2", "msedge",
 ];
 
+/// Enumerates running processes via the Win32 Toolhelp32 API — no `tasklist.exe`
+/// process is spawned anymore (much faster and no console flash).
 fn tasklist() -> Vec<(String, u32, f64)> {
-    let out = util::run_text("tasklist", &["/FO", "CSV", "/NH"]);
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ,
+    };
     let mut res = Vec::new();
-    for line in out.lines() {
-        let line = line.trim();
-        if !line.starts_with('"') {
-            continue;
+    unsafe {
+        let snap = match CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) {
+            Ok(h) => h,
+            Err(_) => return res,
+        };
+        let mut pe = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        if Process32FirstW(snap, &mut pe).is_ok() {
+            loop {
+                let raw: Vec<u16> = pe
+                    .szExeFile
+                    .iter()
+                    .copied()
+                    .take_while(|c| *c != 0)
+                    .collect();
+                let name = String::from_utf16_lossy(&raw);
+                let pid = pe.th32ProcessID;
+                let mut mb = 0.0f64;
+                if pid != 0 {
+                    if let Ok(h) = OpenProcess(
+                        PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
+                        false,
+                        pid,
+                    ) {
+                        let mut pmc = PROCESS_MEMORY_COUNTERS {
+                            cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+                            ..Default::default()
+                        };
+                        if GetProcessMemoryInfo(h, &mut pmc, pmc.cb).is_ok() {
+                            mb = pmc.WorkingSetSize as f64 / 1_048_576.0;
+                        }
+                        let _ = CloseHandle(h);
+                    }
+                }
+                if !name.is_empty() {
+                    res.push((name, pid, mb));
+                }
+                if Process32NextW(snap, &mut pe).is_err() {
+                    break;
+                }
+            }
         }
-        let f: Vec<&str> = line.split("\",\"").collect();
-        if f.len() < 5 {
-            continue;
-        }
-        let name = f[0].trim_matches('"').to_string();
-        let pid = f[1].trim_matches('"').parse::<u32>().unwrap_or(0);
-        let memtxt: String = f[4]
-            .chars()
-            .filter(|c| c.is_ascii_digit())
-            .collect();
-        let kb = memtxt.parse::<f64>().unwrap_or(0.0);
-        res.push((name, pid, kb / 1024.0));
+        let _ = CloseHandle(snap);
     }
     res
 }
@@ -45,14 +82,18 @@ pub fn list_processes() -> Vec<(String, u32, f64)> {
 }
 
 #[tauri::command]
-pub fn processes_cmd() -> Value {
-    let v: Vec<Value> = list_processes()
-        .into_iter()
-        .filter(|(n, _, mb)| *mb >= 8.0 && !n.eq_ignore_ascii_case("system idle process"))
-        .take(45)
-        .map(|(name, pid, mb)| json!({ "name": name, "pid": pid, "mb": mb.round() as i64 }))
-        .collect();
-    json!({ "items": v })
+pub async fn processes_cmd() -> Value {
+    tauri::async_runtime::spawn_blocking(|| {
+        let v: Vec<Value> = list_processes()
+            .into_iter()
+            .filter(|(n, _, mb)| *mb >= 8.0 && !n.eq_ignore_ascii_case("system idle process"))
+            .take(45)
+            .map(|(name, pid, mb)| json!({ "name": name, "pid": pid, "mb": mb.round() as i64 }))
+            .collect();
+        json!({ "items": v })
+    })
+    .await
+    .unwrap_or_else(|_| json!({ "items": [] }))
 }
 
 static GPU_CACHE: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
