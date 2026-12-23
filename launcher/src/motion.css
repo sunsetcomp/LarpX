@@ -1,0 +1,52 @@
+/* Motion & smoothness polish (4.7.2): GPU-friendly transform/opacity animations. */
+:root {
+  --ease-glide: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.content { scroll-behavior: smooth; }
+
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(14px) scale(.994); }
+  to { opacity: 1; transform: none; }
+}
+.content.in .page { animation: pageIn .42s var(--ease-glide) both; }
+
+.btn { transition: transform .2s var(--ease-spring), box-shadow .28s var(--ease-glide), background .2s ease, border-color .2s ease, color .2s ease, filter .2s ease; }
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(0) scale(.955); transition-duration: .08s; }
+
+.nav-item { transition: background .22s var(--ease-glide), color .2s ease, transform .24s var(--ease-spring), border-color .2s ease; }
+.nav-item:hover { transform: translateX(4px); }
+.nav-item:active { transform: translateX(4px) scale(.97); }
+
+.card { transition: transform .26s var(--ease-glide), box-shadow .3s var(--ease-glide), border-color .22s ease, background .22s ease; }
+.card:hover { transform: translateY(-2px); }
+
+.chip { transition: background .22s ease, color .2s ease, border-color .2s ease, transform .22s var(--ease-glide); }
+.chip:hover { transform: translateY(-1px); }
+
+.toast { transition: opacity .28s var(--ease-glide), transform .34s var(--ease-spring); }
+.toast.show { transform: none; }
+
+.modal-box { transition: transform .3s var(--ease-glide), opacity .24s ease; }
+.modal .st-modal { animation: lxPopIn .32s var(--ease-spring) both; }
+@keyframes lxPopIn {
+  from { opacity: 0; transform: translateY(12px) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+
+.msg, .uc-msg { animation: lxFadeUp .28s var(--ease-glide) both; }
+@keyframes lxFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,5 +1,15 @@
 ﻿# Changelog
 
+## 4.7.2 — 23.12.2026
+
+- **Performance & animations**
+  - Chat (`uchatRenderMsgs`): skips the full innerHTML rebuild on 4 s ticks when the chat data, online count, typing list and reply target are unchanged — no more needless repaints.
+  - Play log (`refreshLog`): updates `.logbox` only when the log text or path actually changed; background check interval 3 s → 4.5 s.
+  - Game status poll interval 1.5 s → 2 s.
+  - Startup: community/telemetry network init deferred 400 ms after the first screen so the launcher paints immediately.
+  - New `motion.css` with smoother, GPU-friendly animations: spring-eased buttons, nav items and cards; refined page transition; animated modals and messages; smooth scrolling; respects `prefers-reduced-motion`.
+- Version **4.7.2**; TypeScript build, Vitest, i18n check and Rust tests pass.
+
 ## 4.7.1 — 23.12.2026
 
 - **Performance hotfix (faster, smoother UI)**

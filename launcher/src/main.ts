@@ -8,13 +8,14 @@ import "./vodka.css";
 import "./americas.css";
 import "./studio.css";
 import "./vodka8.css";
+import "./motion.css";
 import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAiProvider, paidDailyKey } from "./aiConfig";
 import { PRESET_ORDER, PRESET_MATCH_KEYS, V8_DEFAULTS, matchPreset, presetProfile, type PresetKey } from "./presets";
 import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath, sleep } from "./helpers";
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.7.1";
+const VERSION_FALLBACK = "4.7.2";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -486,8 +487,11 @@ async function refreshGameDir() {
 async function refreshLog() {
   try {
     const res = await invite("read_play_log_cmd");
-    logText = res.text || "";
-    logPath = res.path || "";
+    const nextText = res.text || "";
+    const nextPath = res.path || "";
+    if (nextText === logText && nextPath === logPath) return;
+    logText = nextText;
+    logPath = nextPath;
     const boxes = document.querySelectorAll<HTMLElement>(".logbox");
     boxes.forEach((b) => {
       b.textContent = logText || t("log.empty");
@@ -4329,6 +4333,11 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   const box = $("#ucMsgs"); if (!box) return;
   const me = uchatMe();
   const msgs: UC[] = (uchatData.msgs || []).filter((m: UC) => m.role === "owner" || !ucIsBanned(m.uid, m.nick)).slice(-150);
+  // Skip the whole re-render on 4 s ticks when nothing changed (same chat data,
+  // online count, typing list and reply target) — keeps the chat silky smooth.
+  const sig = JSON.stringify([uchatData, uchatOnlineCount(), uchatTypingNames(me), uchatReply ? uchatReply.id : "", me ? me.uid : ""]);
+  if ((box as any).__sig === sig && !ucForceScroll) return;
+  (box as any).__sig = sig;
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
   const prevTop = box.scrollTop;
   let html = "";
@@ -4610,17 +4619,16 @@ async function boot() {
   window.addEventListener("focus", async () => { if (updateInfo.kind === "done" && !updateInfo.has) { await checkUpdates(false); if (updateInfo.has) showUpdateModal(); } });
   try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
   startupNotifications();
-  telemetryBoot();
-  startUchatRealtime().catch(() => {});
+  setTimeout(() => { telemetryBoot(); startUchatRealtime().catch(() => {}); }, 400);
   setInterval(async () => {
     if (document.hidden) return;
     try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
-  }, 1500);
+  }, 2000);
   setInterval(() => { if (!document.hidden) pollSystem(); }, 4000);
   setInterval(() => {
     if (document.hidden) return;
     if (page === "home" || page === "logs") refreshLog();
-  }, 3000);
+  }, 4500);
 }
 
 boot();
