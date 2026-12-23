@@ -14,7 +14,7 @@ import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath,
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.7.0";
+const VERSION_FALLBACK = "4.7.1";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -4567,13 +4567,10 @@ async function boot() {
     if (savedLang) setLang(savedLang);
   } catch { /* ignore */ }
   splashSet("splash.loading", 6);
-  await sleep(40);
   // show window early so the splash is visible while data is loading
   try { await invoke("ui_ready"); } catch { /* ignore */ }
   const t0 = Date.now();
-  await sleep(120);
   splashSet("splash.runners", 22);
-  await sleep(120);
   try {
     const data = await invite("bootstrap");
     version = data.version || VERSION_FALLBACK;
@@ -4592,17 +4589,16 @@ async function boot() {
     console.error("bootstrap failed", e);
   }
   splashSet("splash.game", 58);
-  await sleep(140);
   splashSet("splash.profile", 80);
   overlayVisible = !!cfg.overlay;
   try { ownerPc = !!(await invite("is_owner_pc")); } catch { ownerPc = false; }
   uchatLoadCache();
-  await pollSystem();
+  pollSystem();
   buildShell();
   booted = true;
   splashSet("splash.ready", 100);
   await navigate("home");
-  const wait = Math.max(0, 1900 - (Date.now() - t0));
+  const wait = Math.max(0, 700 - (Date.now() - t0));
   if (wait > 0) await sleep(wait);
   hideSplash();
   if (overlayVisible) { try { await invite("overlay_toggle", { show: true }); } catch { /* ignore */ } }
@@ -4620,7 +4616,7 @@ async function boot() {
     if (document.hidden) return;
     try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
   }, 1500);
-  setInterval(() => { if (!document.hidden) pollSystem(); }, 3000);
+  setInterval(() => { if (!document.hidden) pollSystem(); }, 4000);
   setInterval(() => {
     if (document.hidden) return;
     if (page === "home" || page === "logs") refreshLog();

@@ -1,5 +1,16 @@
 ﻿# Changelog
 
+## 4.7.1 — 23.12.2026
+
+- **Performance hotfix (faster, smoother UI)**
+  - System polling no longer blocks the UI thread: `system_info` and `quick_metrics` are now async and run on `spawn_blocking`, so the `nvidia-smi` call and CPU sampling never stall rendering.
+  - CPU usage is computed from the delta between two `GetSystemTimes` samples instead of a 160 ms `sleep` on every poll (repeat calls within 150 ms reuse the last value).
+  - GPU metrics are cached for 2.5 s, so boot + first poll no longer spawn `nvidia-smi` twice.
+  - Startup: removed artificial `sleep` delays between splash steps and cut the minimum splash time from 1900 ms to 700 ms; the system chip now loads in parallel instead of delaying the first screen.
+  - Background system chip refresh interval 3 s → 4 s.
+  - Release profile switched from size (`opt-level = "s"`) to speed (`opt-level = 3`), keeping thin LTO, `codegen-units = 1` and `strip`.
+- Version **4.7.1**; TypeScript build, Vitest, i18n check and Rust tests pass.
+
 ## 4.7.0 — 22.12.2026
 
 - **New: network check in install diagnostics**

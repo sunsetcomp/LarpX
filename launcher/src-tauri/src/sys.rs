@@ -5,6 +5,8 @@ use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
+use std::sync::Mutex;
+use std::time::Instant;
 
 pub const BOOST_SAFE: &[&str] = &[
     "lively", "lively wallpaper", "widgetboard", "steamwebhelper", "steam", "copilotapp", "mpv",
@@ -53,7 +55,26 @@ pub fn processes_cmd() -> Value {
     json!({ "items": v })
 }
 
+static GPU_CACHE: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
+
+/// GPU metrics are cached briefly so the 3–4 s UI poll never spawns nvidia-smi twice
+/// in a row (boot and overlay can ask within the same second).
 pub fn gpu_info() -> Value {
+    if let Ok(g) = GPU_CACHE.lock() {
+        if let Some((at, ref v)) = *g {
+            if at.elapsed().as_millis() < 2500 {
+                return v.clone();
+            }
+        }
+    }
+    let v = gpu_info_uncached();
+    if let Ok(mut g) = GPU_CACHE.lock() {
+        *g = Some((Instant::now(), v.clone()));
+    }
+    v
+}
+
+fn gpu_info_uncached() -> Value {
     let smi = "C:\\Windows\\System32\\nvidia-smi.exe";
     let out = util::run(
         smi,
@@ -120,56 +141,75 @@ fn ft(v: windows::Win32::Foundation::FILETIME) -> u64 {
     ((v.dwHighDateTime as u64) << 32) | (v.dwLowDateTime as u64)
 }
 
+type CpuSample = (u64, u64, u64, Instant, f64);
+static CPU_SAMPLE: Mutex<Option<CpuSample>> = Mutex::new(None);
+
 fn cpu_pct() -> f64 {
     use windows::Win32::Foundation::FILETIME;
     use windows::Win32::System::Threading::GetSystemTimes;
     unsafe {
-        let mut i1 = FILETIME::default();
-        let mut k1 = FILETIME::default();
-        let mut u1 = FILETIME::default();
-        if GetSystemTimes(Some(&mut i1), Some(&mut k1), Some(&mut u1)).is_err() {
+        let mut i = FILETIME::default();
+        let mut k = FILETIME::default();
+        let mut u = FILETIME::default();
+        if GetSystemTimes(Some(&mut i), Some(&mut k), Some(&mut u)).is_err() {
             return -1.0;
         }
-        std::thread::sleep(std::time::Duration::from_millis(160));
-        let mut i2 = FILETIME::default();
-        let mut k2 = FILETIME::default();
-        let mut u2 = FILETIME::default();
-        if GetSystemTimes(Some(&mut i2), Some(&mut k2), Some(&mut u2)).is_err() {
-            return -1.0;
+        let (ni, nk, nu) = (ft(i), ft(k), ft(u));
+        let mut guard = match CPU_SAMPLE.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        if let Some((pi, pk, pu, at, prev)) = *guard {
+            if at.elapsed().as_millis() < 150 {
+                return prev;
+            }
+            let idle = ni.saturating_sub(pi);
+            let kern = nk.saturating_sub(pk);
+            let user = nu.saturating_sub(pu);
+            let total = kern + user;
+            let pct = if total == 0 {
+                0.0
+            } else {
+                let busy = total.saturating_sub(idle) as f64 / total as f64 * 100.0;
+                (busy * 10.0).round() / 10.0
+            };
+            *guard = Some((ni, nk, nu, Instant::now(), pct));
+            return pct;
         }
-        let idle = ft(i2).saturating_sub(ft(i1));
-        let kern = ft(k2).saturating_sub(ft(k1));
-        let user = ft(u2).saturating_sub(ft(u1));
-        let total = kern + user;
-        if total == 0 {
-            return 0.0;
-        }
-        let busy = total.saturating_sub(idle) as f64 / total as f64 * 100.0;
-        (busy * 10.0).round() / 10.0
+        *guard = Some((ni, nk, nu, Instant::now(), 0.0));
+        0.0
     }
 }
 
 #[tauri::command]
-pub fn system_info() -> Value {
-    let (ran_total, ram_used) = memory_mb();
-    let gpu = gpu_info();
-    json!({
-        "cpu_pct": cpu_pct(),
-        "ram_total_gb": ((ran_total / 1024.0) * 10.0).round() / 10.0,
-        "ram_used_gb": ((ram_used / 1024.0) * 10.0).round() / 10.0,
-        "gpu": gpu
+pub async fn system_info() -> Value {
+    tauri::async_runtime::spawn_blocking(|| {
+        let (ran_total, ram_used) = memory_mb();
+        let gpu = gpu_info();
+        json!({
+            "cpu_pct": cpu_pct(),
+            "ram_total_gb": ((ran_total / 1024.0) * 10.0).round() / 10.0,
+            "ram_used_gb": ((ram_used / 1024.0) * 10.0).round() / 10.0,
+            "gpu": gpu
+        })
     })
+    .await
+    .unwrap_or_else(|_| json!({ "cpu_pct": 0.0, "ram_total_gb": 0.0, "ram_used_gb": 0.0, "gpu": { "ok": false } }))
 }
 
 /// Лёгкий срез для оверлея и игрового мониторинга: CPU/RAM без отдельного вызова nvidia-smi.
 #[tauri::command]
-pub fn quick_metrics() -> Value {
-    let (total, used) = memory_mb();
-    json!({
-        "cpu": cpu_pct(),
-        "ram_used": ((used / 1024.0) * 10.0).round() / 10.0,
-        "ram_total": ((total / 1024.0) * 10.0).round() / 10.0
+pub async fn quick_metrics() -> Value {
+    tauri::async_runtime::spawn_blocking(|| {
+        let (total, used) = memory_mb();
+        json!({
+            "cpu": cpu_pct(),
+            "ram_used": ((used / 1024.0) * 10.0).round() / 10.0,
+            "ram_total": ((total / 1024.0) * 10.0).round() / 10.0
+        })
     })
+    .await
+    .unwrap_or_else(|_| json!({ "cpu": 0.0, "ram_used": 0.0, "ram_total": 0.0 }))
 }
 
 pub fn overlay_defs() -> Vec<(&'static str, &'static str, Vec<&'static str>)> {
