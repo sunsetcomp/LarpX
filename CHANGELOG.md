@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 4.7.4 — 24.12.2026
+
+- **In-game overlay**
+  - Session timer now comes from the backend: `AppState` records when the game session started and `game_status` returns `elapsed_secs`, so opening the overlay mid-session shows the real play time instead of `00:00`.
+  - The GPU load chart draws a dot on the first sample, so the chart is no longer blank for the first poll.
+  - The session start is stored on every launch path (VODKA, Larp, direct) and cleared when the game exits or is stopped.
+- Version **4.7.4**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
+
 ## 4.7.3 — 23.12.2026
 
 - **Internal performance**

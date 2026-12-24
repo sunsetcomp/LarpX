@@ -3,8 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
-pub const APP_VERSION: &str = "4.7.3";
+pub const APP_VERSION: &str = "4.7.4";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
@@ -85,6 +86,8 @@ pub struct AppState {
     pub data: Arc<PathBuf>,
     pub cfg: Arc<Mutex<UiConfig>>,
     pub child: Arc<Mutex<Option<Child>>>,
+    /// When the current game session was started (backend clock for the overlay timer).
+    pub started: Arc<Mutex<Option<Instant>>>,
     #[allow(dead_code)]
     pub log: Arc<Mutex<Vec<String>>>,
 }
@@ -133,6 +136,7 @@ impl AppState {
             data: Arc::new(data),
             cfg: Arc::new(Mutex::new(cfg)),
             child: Arc::new(Mutex::new(None)),
+            started: Arc::new(Mutex::new(None)),
             log: Arc::new(Mutex::new(Vec::new())),
         };
         st.save_cfg();
@@ -203,5 +207,28 @@ impl AppState {
         let d = self.data.join("logs");
         let _ = fs::create_dir_all(&d);
         d
+    }
+
+    /// Запоминает начало игровой сессии для таймера оверлея.
+    pub fn mark_started(&self) {
+        if let Ok(mut g) = self.started.lock() {
+            *g = Some(Instant::now());
+        }
+    }
+
+    pub fn clear_started(&self) {
+        if let Ok(mut g) = self.started.lock() {
+            *g = None;
+        }
+    }
+
+    /// Сколько секунд идёт текущая игровая сессия (0, если игра не запущена).
+    pub fn game_elapsed_secs(&self) -> u64 {
+        self.started
+            .lock()
+            .ok()
+            .and_then(|g| *g)
+            .map(|t| t.elapsed().as_secs())
+            .unwrap_or(0)
     }
 }

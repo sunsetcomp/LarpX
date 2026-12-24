@@ -102,6 +102,7 @@ root.innerHTML = `
       <line x1="0" y1="62" x2="320" y2="62" class="ov-grid-line" />
       <polygon id="ovFillPath" points="" fill="url(#ovFill)" />
       <polyline id="ovLine" points="" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
+      <circle id="ovDot" cx="0" cy="0" r="2.4" fill="var(--accent)" style="display:none" />
     </svg>
     <div class="ov-chart-stats">
       <div><span>${tx().avg}</span><b id="ovAvg">—</b></div>
@@ -162,10 +163,16 @@ const hist: number[] = [];
 function drawGraph() {
   const line = el("ovLine");
   const fill = el("ovFillPath");
+  const dot = el("ovDot");
   if (!line || !fill) return;
   const W = 320, top = 6, bottom = 76;
   const data = hist.length ? hist : [];
-  if (data.length === 0) { line.setAttribute("points", ""); fill.setAttribute("points", ""); return; }
+  if (data.length === 0) {
+    line.setAttribute("points", "");
+    fill.setAttribute("points", "");
+    if (dot) dot.style.display = "none";
+    return;
+  }
   const pts = data.map((v, i) => {
     const x = data.length > 1 ? (i / (data.length - 1)) * W : W;
     const y = bottom - (Math.max(0, Math.min(100, v)) / 100) * (bottom - top);
@@ -173,6 +180,16 @@ function drawGraph() {
   });
   line.setAttribute("points", pts.join(" "));
   fill.setAttribute("points", pts.length > 1 ? `0,${bottom} ${pts.join(" ")} ${W},${bottom}` : "");
+  if (dot) {
+    if (data.length === 1) {
+      const y = bottom - (Math.max(0, Math.min(100, data[0])) / 100) * (bottom - top);
+      dot.setAttribute("cx", (W - 3).toFixed(1));
+      dot.setAttribute("cy", y.toFixed(1));
+      dot.style.display = "";
+    } else {
+      dot.style.display = "none";
+    }
+  }
 }
 
 let gameStart: number | null = null;
@@ -187,7 +204,10 @@ async function tickGame() {
   try {
     const gs: Any = await invoke("game_status");
     const on = !!gs?.running;
-    if (on && gameStart === null) gameStart = Date.now();
+    if (on && gameStart === null) {
+      const elapsedSec = Number(gs?.elapsed_secs);
+      gameStart = Number.isFinite(elapsedSec) && elapsedSec >= 0 ? Date.now() - elapsedSec * 1000 : Date.now();
+    }
     if (!on) gameStart = null;
     const st = el("ovState");
     if (st) st.dataset.on = on ? "1" : "0";

@@ -960,6 +960,7 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
                 Ok(None) => return Ok(json!({ "ok": false, "error": "already_running" })),
                 _ => {
                     *ch = None;
+                    state.clear_started();
                 }
             }
         }
@@ -1003,6 +1004,7 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
             .map_err(|e| format!("spawn: {}", e))?;
         let pid = child.id();
         *state.child.lock().map_err(|e| e.to_string())? = Some(child);
+        state.mark_started();
         if let Ok(mut c) = state.cfg.lock() {
             c.launches += 1;
             c.sessions += 1;
@@ -1081,6 +1083,7 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
     let child = cmd.spawn().map_err(|e| format!("spawn: {}", e))?;
     let pid = child.id();
     *state.child.lock().map_err(|e| e.to_string())? = Some(child);
+    state.mark_started();
     if let Ok(mut c) = state.cfg.lock() {
         c.launches += 1;
         c.sessions += 1;
@@ -1115,14 +1118,19 @@ fn game_status_impl(state: &AppState, runtime: &str) -> Value {
     };
     if let Some(c) = ch.as_mut() {
         match c.try_wait() {
-            Ok(None) => return json!({ "running": true, "pid": c.id() }),
+            Ok(None) => {
+                let elapsed = state.game_elapsed_secs();
+                return json!({ "running": true, "pid": c.id(), "elapsed_secs": elapsed });
+            }
             Ok(Some(st)) => {
                 *ch = None;
+                state.clear_started();
                 let err = find_last_error(runtime);
                 return json!({ "running": false, "code": st.code(), "error_line": err });
             }
             Err(_) => {
                 *ch = None;
+                state.clear_started();
             }
         }
     }
@@ -1140,9 +1148,11 @@ fn stop_impl(state: &AppState) -> Value {
         let _ = util::run("taskkill.exe", &["/PID", &pid_s, "/T", "/F"]);
         let _ = c.kill();
         let _ = util::run("taskkill.exe", &["/IM", "game_scarlett_master.exe", "/F"]);
+        state.clear_started();
         return json!({ "ok": true, "pid": pid });
     }
     let _ = util::run("taskkill.exe", &["/IM", "game_scarlett_master.exe", "/F"]);
+    state.clear_started();
     json!({ "ok": true })
 }
 
@@ -1162,6 +1172,7 @@ fn warm_impl(state: &AppState, runtime: &str, game_dir: &str) -> Value {
                 return json!({ "ok": false, "error": "running" });
             }
             *ch = None;
+            state.clear_started();
         }
     }
     let exe = if rt.join("vodka.exe").exists() { rt.join("vodka.exe") } else { rt.join("bin").join("larp.exe") };
@@ -1195,6 +1206,7 @@ fn warm_impl(state: &AppState, runtime: &str, game_dir: &str) -> Value {
             if let Ok(mut ch) = state.child.lock() {
                 *ch = Some(c);
             }
+            state.mark_started();
             json!({ "ok": true, "pid": pid })
         }
         Err(e) => json!({ "ok": false, "error": e.to_string() }),
@@ -1353,6 +1365,7 @@ mod tests {
             data: Arc::new(data),
             cfg: Arc::new(Mutex::new(UiConfig::default())),
             child: Arc::new(Mutex::new(None)),
+            started: Arc::new(Mutex::new(None)),
             log: Arc::new(Mutex::new(Vec::new())),
         };
         (st, dir)
@@ -1404,5 +1417,16 @@ mod tests {
         assert!(!valid_res("default"));
         assert!(!valid_res("100x100"));
         assert!(!valid_res("9999x500"));
+    }
+
+    #[test]
+    fn game_elapsed_tracks_session() {
+        let (st, dir) = test_state();
+        assert_eq!(st.game_elapsed_secs(), 0);
+        st.mark_started();
+        assert!(st.game_elapsed_secs() <= 1);
+        st.clear_started();
+        assert_eq!(st.game_elapsed_secs(), 0);
+        let _ = fs::remove_dir_all(&dir);
     }
 }
