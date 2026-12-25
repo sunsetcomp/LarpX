@@ -1,6 +1,6 @@
 [package]
 name = "larpx-next"
-version = "4.7.5"
+version = "4.7.6"
 edition = "2021"
 
 [build-dependencies]

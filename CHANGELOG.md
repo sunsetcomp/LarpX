@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 4.7.6 — 25.12.2026
+
+- **Launcher polling**
+  - The main-window poll loops (`game_status` every 2 s, system chip every 4 s, play log every 4.5 s, update check every 10 min) are now chained with `setTimeout` after the previous request finishes instead of `setInterval`, so a slow `system_info` / `nvidia-smi` or update request can no longer pile up overlapping ticks.
+  - Hidden windows skip the same work as before (`document.hidden`), including the update check.
+- Version **4.7.6**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
+
 ## 4.7.5 — 25.12.2026
 
 - **In-game overlay**

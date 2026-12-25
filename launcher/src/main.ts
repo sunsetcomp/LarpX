@@ -15,7 +15,7 @@ import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath,
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.7.5";
+const VERSION_FALLBACK = "4.7.6";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -4615,20 +4615,36 @@ async function boot() {
   pollSystem();
   refreshLog();
   checkUpdates(false).then(() => { if (updateInfo.has) showUpdateModal(); });
-  setInterval(async () => { await checkUpdates(false); if (updateInfo.has && !($("#modal")?.classList.contains("open"))) showUpdateModal(); }, 10 * 60 * 1000);
   window.addEventListener("focus", async () => { if (updateInfo.kind === "done" && !updateInfo.has) { await checkUpdates(false); if (updateInfo.has) showUpdateModal(); } });
   try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
   startupNotifications();
   setTimeout(() => { telemetryBoot(); startUchatRealtime().catch(() => {}); }, 400);
-  setInterval(async () => {
-    if (document.hidden) return;
-    try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
-  }, 2000);
-  setInterval(() => { if (!document.hidden) pollSystem(); }, 4000);
-  setInterval(() => {
-    if (document.hidden) return;
-    if (page === "home" || page === "logs") refreshLog();
-  }, 4500);
+  // Poll loops are chained with setTimeout so a slow invoke never queues overlapping ticks.
+  const updateLoop = async () => {
+    if (!document.hidden) {
+      await checkUpdates(false);
+      if (updateInfo.has && !($("#modal")?.classList.contains("open"))) showUpdateModal();
+    }
+    window.setTimeout(updateLoop, 10 * 60 * 1000);
+  };
+  window.setTimeout(updateLoop, 10 * 60 * 1000);
+  const gameLoop = async () => {
+    if (!document.hidden) {
+      try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
+    }
+    window.setTimeout(gameLoop, 2000);
+  };
+  gameLoop();
+  const sysLoop = async () => {
+    if (!document.hidden) await pollSystem();
+    window.setTimeout(sysLoop, 4000);
+  };
+  window.setTimeout(sysLoop, 4000);
+  const logLoop = async () => {
+    if (!document.hidden && (page === "home" || page === "logs")) await refreshLog();
+    window.setTimeout(logLoop, 4500);
+  };
+  window.setTimeout(logLoop, 4500);
 }
 
 boot();
