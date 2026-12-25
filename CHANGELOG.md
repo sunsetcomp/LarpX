@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 4.7.5 — 25.12.2026
+
+- **In-game overlay**
+  - The GPU load chart and the Average / Peak / Lowest stats now track the current game session: the history is cleared whenever the game starts or exits, and no samples are collected while the game is not running.
+  - Overlay polling (`game_status` every 1 s, system metrics every 1.5 s) is now chained with `setTimeout` after the previous request finishes, so a slow `system_info` (nvidia-smi) call no longer piles up overlapping polls.
+- **Cleanup**
+  - Removed the dead overlay `storage` listener (the overlay reloads on language, theme or palette changes) and unused variables left from the old language-sync code.
+- Version **4.7.5**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
+
 ## 4.7.4 — 24.12.2026
 
 - **In-game overlay**

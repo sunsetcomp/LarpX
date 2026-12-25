@@ -193,6 +193,14 @@ function drawGraph() {
 }
 
 let gameStart: number | null = null;
+let gameRunning = false;
+function resetHistory() {
+  hist.length = 0;
+  drawGraph();
+  setText("ovAvg", "—");
+  setText("ovPeak", "—");
+  setText("ovLow", "—");
+}
 function fmtTime(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -204,20 +212,20 @@ async function tickGame() {
   try {
     const gs: Any = await invoke("game_status");
     const on = !!gs?.running;
+    const wasOn = gameRunning;
+    gameRunning = on;
     if (on && gameStart === null) {
       const elapsedSec = Number(gs?.elapsed_secs);
       gameStart = Number.isFinite(elapsedSec) && elapsedSec >= 0 ? Date.now() - elapsedSec * 1000 : Date.now();
     }
     if (!on) gameStart = null;
+    if (on !== wasOn) resetHistory();
     const st = el("ovState");
     if (st) st.dataset.on = on ? "1" : "0";
     setText("ovStateTxt", on ? tx().live : tx().idle);
   } catch { /* ignore */ }
   setText("ovTimer", gameStart ? fmtTime(Date.now() - gameStart) : tx().ready);
 }
-
-let utValue = -1;
-let cpuValue = -1;
 
 function updateVerdict(util: number, cpu: number) {
   const title = el("ovVerdict");
@@ -269,8 +277,6 @@ async function tickSys() {
     const temp = Number.isFinite(t) && t >= 0 ? t : -1;
     const cpuRaw = Number(info?.cpu_pct);
     const cpu = Number.isFinite(cpuRaw) && cpuRaw >= 0 ? cpuRaw : -1;
-    utValue = util;
-    cpuValue = cpu;
 
     setText("gUtil", util >= 0 ? num(util) : "—");
     setBar("bUtil", util >= 0 ? util : 0);
@@ -306,7 +312,7 @@ async function tickSys() {
 
     updateVerdict(util, cpu);
 
-    if (util >= 0) {
+    if (util >= 0 && gameRunning) {
       hist.push(util);
       if (hist.length > 72) hist.shift();
       drawGraph();
@@ -318,21 +324,14 @@ async function tickSys() {
   } catch { /* ignore */ }
 }
 
-window.addEventListener("storage", (ev: StorageEvent) => {
-  if (ev.key === "larpx.theme" && ev.newValue) { document.documentElement.dataset.theme = ev.newValue; applyPalette(); }
-  if (ev.key === "larpx.palette") applyPalette();
-  if (ev.key === "larpx.lang" && ev.newValue) {
-    lang = ev.newValue;
-    document.documentElement.lang = lang;
-    setText("ovStateTxt", el("ovState")?.dataset.on === "1" ? tx().live : tx().idle);
-    updateVerdict(utValue, cpuValue);
-    const first = root.querySelectorAll<HTMLElement>(".ov-k");
-    if (first[0]) first[0].textContent = tx().gpuLoad;
-    setText("ovAvg", el("ovAvg")?.textContent || "");
-  }
-});
-
-tickGame();
-tickSys();
-setInterval(tickGame, 1000);
-setInterval(tickSys, 1500);
+// Poll loops are chained with setTimeout so a slow invoke never queues overlapping ticks.
+async function loopGame() {
+  await tickGame();
+  window.setTimeout(loopGame, 1000);
+}
+async function loopSys() {
+  await tickSys();
+  window.setTimeout(loopSys, 1500);
+}
+loopGame();
+loopSys();

@@ -1,4 +1,4 @@
-﻿# LarpX Next 4.7.4
+﻿# LarpX Next 4.7.5
 
 ![LarpX Next — main window](screenshot-home.png)
 
