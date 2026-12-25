@@ -15,7 +15,7 @@ import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath,
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.7.6";
+const VERSION_FALLBACK = "4.7.7";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -3253,9 +3253,23 @@ function bindLogs() {
 }
 
 // ---------- system chip ----------
+let sysInfoCache: Any | null = null;
+let sysInfoAt = 0;
 async function pollSystem() {
   try {
-    const info = await invite("system_info");
+    const nowMs = Date.now();
+    // system_info runs nvidia-smi, so refresh it sparingly; CPU/RAM come from the cheap quick_metrics.
+    if (!sysInfoCache || nowMs - sysInfoAt > 15000) {
+      try { sysInfoCache = await invite("system_info"); sysInfoAt = nowMs; } catch { /* keep last */ }
+    }
+    let quick: Any | null = null;
+    try { quick = await invite("quick_metrics"); } catch { /* ignore */ }
+    const info: Any = Object.assign({}, sysInfoCache || {});
+    if (quick) {
+      if (quick.cpu !== undefined) info.cpu_pct = quick.cpu;
+      if (quick.ram_used !== undefined) info.ram_used_gb = quick.ram_used;
+      if (quick.ram_total !== undefined) info.ram_total_gb = quick.ram_total;
+    }
     const g = info.gpu || {};
     const vram = g.ok ? `${g.vram_used_gb ?? 0}/${g.vram_gb} GB VRAM` : "VRAM —";
     sysChipCache = `${g.ok ? g.name : "GPU"} · ${vram} · CPU ${info.cpu_pct ?? 0}% · RAM ${info.ram_used_gb ?? 0}/${info.ram_total_gb ?? 0} GB`;

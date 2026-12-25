@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 4.7.7 — 25.12.2026
+
+- **Performance**
+  - The launcher's system chip no longer runs `nvidia-smi` every 4 seconds: `system_info` (GPU name, VRAM, power) is now cached and refreshed at most every 15 s, while CPU load and RAM come from the lightweight `quick_metrics` command on each 4 s tick.
+- Version **4.7.7**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
+
 ## 4.7.6 — 25.12.2026
 
 - **Launcher polling**
