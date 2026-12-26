@@ -1,6 +1,14 @@
-﻿# Changelog
+# Changelog
+
+## 4.8.0 — 26.12.2026
+
+- **Settings profiles (import / export)**
+  - Settings → Game profile now has a settings profile bar: pick a named profile, create / rename / delete it, **import** a profile from JSON and **export** it to JSON.
+  - Named profiles are stored in `<data>\profiles.json`; switching a profile applies it to the runner's settings. The importer accepts LarpX profile JSON and exported VODKA 0.9.2 profiles (`launch` / `settings`).
+- Version **4.8.0**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
 
 ## 4.7.7 — 25.12.2026
+
 
 - **Performance**
   - The launcher's system chip no longer runs `nvidia-smi` every 4 seconds: `system_info` (GPU name, VRAM, power) is now cached and refreshed at most every 15 s, while CPU load and RAM come from the lightweight `quick_metrics` command on each 4 s tick.
