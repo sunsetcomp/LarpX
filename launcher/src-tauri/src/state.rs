@@ -5,7 +5,7 @@ use std::process::Child;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-pub const APP_VERSION: &str = "4.8.0";
+pub const APP_VERSION: &str = "4.9.0";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
@@ -13,7 +13,7 @@ pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/d
 pub const VALID_LANGS: &[&str] = &["ru", "en", "de", "es"];
 pub const VALID_THEMES: &[&str] = &["vice", "ember", "violet", "ice", "custom"];
 pub const VALID_SKINS: &[&str] = &["larpx", "vodka", "americas"];
-pub const VALID_PROFILES: &[&str] = &["s", "x"];
+pub const VALID_PROFILES: &[&str] = &["s", "x", "pro"];
 pub const VALID_AI_PROVIDERS: &[&str] = &[
     "auto",
     "pollinations",

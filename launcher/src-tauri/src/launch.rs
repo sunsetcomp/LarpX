@@ -497,7 +497,11 @@ fn read_profile_draft(state: &AppState) -> Option<Value> {
 }
 
 fn save_profile_draft(state: &AppState, v: &Value) -> Value {
-    let profile = if v["profile"].as_str() == Some("x") { "x" } else { "s" };
+    let profile = match v["profile"].as_str() {
+        Some("x") => "x",
+        Some("pro") => "pro",
+        _ => "s",
+    };
     if let Ok(mut c) = state.cfg.lock() {
         c.profile = profile.to_string();
     }
@@ -623,7 +627,7 @@ fn apply_vodka_launch_config(runtime: &str, v: &Value) -> bool {
     let mut changed = false;
     let launch = j["launch"].as_object_mut().unwrap();
     if let Some(profile) = v["profile"].as_str() {
-        let want = if profile == "x" { "series-x" } else { "series-s" };
+        let want = if profile == "x" || profile == "pro" { "series-x" } else { "series-s" };
         if launch.get("console").and_then(|x| x.as_str()) != Some(want) {
             launch.insert("console".into(), json!(want));
             changed = true;
@@ -673,7 +677,11 @@ fn apply_vodka_launch_config(runtime: &str, v: &Value) -> bool {
 pub fn write_profile_impl(state: &AppState, runtime: &str, v: &Value) -> Value {
     let fps = v["fps"].as_str().unwrap_or("60");
     let budget = v["budget"].as_i64().unwrap_or(4200);
-    let profile = v["profile"].as_str().unwrap_or("s");
+    let profile = match v["profile"].as_str() {
+        Some("x") => "x",
+        Some("pro") => "pro",
+        _ => "s",
+    };
     if let Ok(mut c) = state.cfg.lock() {
         c.profile = profile.to_string();
     }
