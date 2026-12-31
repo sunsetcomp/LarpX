@@ -1,0 +1,17 @@
+/* Page "Servers": built from the runner rows, chips and buttons of the active design. */
+.servers-page .sv-search { width: 240px; }
+.servers-page .page-head .head-actions { flex-wrap: nowrap; }
+.sv-row .sv-players { flex: 0 0 62px; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sv-row .sv-players b { font-size: 20px; font-weight: 700; color: var(--muted); }
+.sv-row .sv-players.on b { color: #fff; }
+.sv-row .sv-players span { font-size: 11px; color: var(--muted); }
+.sv-row .rr-name { min-width: 0; }
+.sv-row .sv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-row .rr-name .chip { flex: 0 0 auto; padding: 2px 8px; font-size: 10.5px; }
+.sv-row .rr-kind { font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-row .sv-about { word-break: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sv-row .btn { flex: 0 0 auto; }
+.sv-get { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.sv-get h3 { margin: 0 0 4px; font-size: 15px; }
+.sv-get .btn { flex: 0 0 auto; }
+.sv-note { margin-top: 12px; }

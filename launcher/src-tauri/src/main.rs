@@ -7,6 +7,7 @@ mod launch;
 mod maint;
 mod mqtt;
 mod net;
+mod servers;
 mod state;
 mod sys;
 mod telemetry;
@@ -370,6 +371,8 @@ fn main() {
             community::uchat_get,
             community::uchat_set,
             users::register_user,
+            servers::servers_list,
+            servers::servers_join,
             mqtt::mqtt_start,
             mqtt::mqtt_publish,
             update::install_update,

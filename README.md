@@ -65,6 +65,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **Home**: larpcity / CNF Larp / VODKA port cards, active runner selection, game launch and stop, live log, TURBO, add port/game folder, DLSS 5 button.
 - **AI chat**: AnyModel (Laguna XS 2.1, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni — free; Gemini Flash Lite, Claude Haiku 5.5 — with a 12-message daily limit), GPT-6 Luna; sees hardware, VRAM, disks, processes and the crash log; anti-flood and off-topic filter; answer ratings.
 - **General chat**: real-time over MQTT, history survives restarts and updates, reactions, replies, online counter, typing indicator, mini-profiles, moderation, anti-flood. Motivation system: XP and levels, daily streak, daily bonus, daily quests, question of the day, achievements and a chat leaderboard.
+- **Servers**: public servers of [AmericasM](https://americasm.tech), a separate multiplayer program, with player counts and search. Join opens the installed AmericasM on that server; LarpX does not bundle or download it. The list is requested from americasm.tech when the page is opened.
 - **Settings**: Series S/X profiles, FPS, streaming budget, upscaler, FG, 17 extra `settings.ini` parameters, game and runner folders, languages **EN / RU / DE / ES** (with country flags), themes. **English is the default interface language.**
 - **Tools**: shaders and cache, file integrity, disks, processes and VRAM, overlays, presets, crash diagnostics, reports.
 - **Tweaks**: 339 HKCU-only tweaks with backup and rollback.
