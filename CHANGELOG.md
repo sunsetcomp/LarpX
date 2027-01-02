@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.9.2 — 02.01.2027
+
+- **Servers page (AmericasM multiplayer) — contributed by Dom-in (#1005)**
+  - New **Servers** tab in the top menu (in the Americas design — a Play section item): public AmericasM servers with player counts, tags, description, Whitelist/Full marks and search; texts in RU/EN/UK/DE/ES.
+  - Join opens the installed AmericasM via `americasm://connect/<id>`; if AmericasM is not installed the button opens its download page in the browser. LarpX does not download or bundle it, and joining is blocked while the game is running from LarpX.
+  - One new request via `net::client` to `https://americasm.tech/v1/directory` when the page is opened (not more than once a minute) or on Refresh; server-written texts are cleaned and shown as plain text only.
+- Special thanks to **Dom-in** for the contribution.
+- Version **4.9.2**; TypeScript build, Vitest (13 tests), i18n check (377 keys) and Rust tests (33 tests) pass.
+
 ## 4.9.1 — 02.01.2027
 
 - **PS5 Pro profile fixes**
