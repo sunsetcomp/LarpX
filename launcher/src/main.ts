@@ -15,7 +15,7 @@ import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath,
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.9.0";
+const VERSION_FALLBACK = "4.9.1";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -1057,6 +1057,7 @@ function isNvidiaGpuName(): boolean {
 // overrides it still owns at the Pro values.
 function applyConsoleProfile(id: string) {
   const want = id === "pro" ? "pro" : id === "x" ? "x" : "s";
+  const nvidia = isNvidiaGpuName();
   profile.profile = want;
   if (!profile.extra || typeof profile.extra !== "object") profile.extra = {};
   for (const [k, v] of Object.entries(PRO_CONSOLE_EXTRA)) {
@@ -1064,8 +1065,14 @@ function applyConsoleProfile(id: string) {
     else if (profile.extra[k] === v) delete profile.extra[k];
   }
   if (want === "pro") {
-    profile.extra.ray_reconstruction = isNvidiaGpuName() ? "on" : "off";
-    if (isNvidiaGpuName()) profile.reflex = "boost";
+    // VODKA 0.9.2: on NVIDIA Pro enables Ray Reconstruction and Reflex Boost;
+    // on other GPUs the ray_reconstruction override is reset instead of forced off.
+    if (nvidia) {
+      profile.extra.ray_reconstruction = "on";
+      profile.reflex = "boost";
+    } else {
+      delete profile.extra.ray_reconstruction;
+    }
   } else if (profile.extra.ray_reconstruction === "on" || profile.extra.ray_reconstruction === "off") {
     delete profile.extra.ray_reconstruction;
   }

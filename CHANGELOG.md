@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.9.1 — 02.01.2027
+
+- **PS5 Pro profile fixes**
+  - On non-NVIDIA GPUs entering PS5 Pro no longer forces Ray Reconstruction off: the override is reset to the default value (matching VODKA 0.9.2).
+  - Ray Reconstruction is only switched on for PS5 Pro when an NVIDIA GPU is detected.
+- **Launcher tests**
+  - Temporary test directories now include an atomic counter, fixing the intermittent failure of `profile_draft_roundtrip_without_runtime` when tests ran in parallel.
+- Version **4.9.1**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
+
 ## 4.9.0 — 28.12.2026
 
 - **PS5 Pro console profile**

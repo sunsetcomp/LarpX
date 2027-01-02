@@ -1361,11 +1361,13 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     fn test_state() -> (AppState, PathBuf) {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!("larpx-launch-test-{}-{nanos}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("larpx-launch-test-{}-{nanos}-{seq}", std::process::id()));
         let data = dir.join("data");
         let _ = fs::create_dir_all(&data);
         let st = AppState {
