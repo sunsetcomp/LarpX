@@ -21,9 +21,9 @@
 
 **Console profiles**
 - The console profile selector now offers **Series S**, **Series X** and **PS5 Pro** вЂ” on the home page, the Play page and in Settings.
-- **PS5 Pro** = Series X plus the VODKA 0.9.2 Pro detail overrides (BVH ultra, GI/lighting/particles/water high, reflection ultra, texture streaming high, etc.); on NVIDIA GPUs Ray Reconstruction is switched on and Reflex set to Boost.
+- **PS5 Pro** = Series X plus the Pro detail overrides (BVH ultra, GI/lighting/particles/water high, reflection ultra, texture streaming high, etc.) written to the runner's settings; on NVIDIA GPUs Ray Reconstruction is switched on and Reflex set to Boost.
 - Leaving PS5 Pro removes only the overrides that are still at their Pro values, so manual edits are kept.
-- For VODKA runners the launcher writes `series-x` into `launcher-config.json`; Larp runners use the Series X `--console` mode.
+- For runners that keep their settings in `launcher-config.json`, the launcher writes `series-x` there; Larp runners use the Series X `--console` mode.
 
 **Checks**
 - `npm run build`, `npm test` (8 tests), `npm run check:i18n`, `cargo test`, `cargo clippy -- -D warnings` вЂ” all pass.

@@ -3,7 +3,7 @@
 ## 4.9.1 — 02.01.2027
 
 - **PS5 Pro profile fixes**
-  - On non-NVIDIA GPUs entering PS5 Pro no longer forces Ray Reconstruction off: the override is reset to the default value (matching VODKA 0.9.2).
+  - On non-NVIDIA GPUs entering PS5 Pro no longer forces Ray Reconstruction off: the override is reset to the default value.
   - Ray Reconstruction is only switched on for PS5 Pro when an NVIDIA GPU is detected.
 - **Launcher tests**
   - Temporary test directories now include an atomic counter, fixing the intermittent failure of `profile_draft_roundtrip_without_runtime` when tests ran in parallel.
@@ -12,8 +12,8 @@
 ## 4.9.0 — 28.12.2026
 
 - **PS5 Pro console profile**
-  - The console profile selector now offers **Series S**, **Series X** and **PS5 Pro** (home, Play page and Settings). PS5 Pro = Series X plus the VODKA 0.9.2 Pro detail overrides (Ray Reconstruction and Reflex Boost on NVIDIA); leaving Pro removes the overrides still at their Pro values.
-  - For VODKA runners the launcher writes series-x for PS5 Pro into launcher-config.json; the --console flag of Larp runners treats it as Series X.
+  - The console profile selector now offers **Series S**, **Series X** and **PS5 Pro** (home, Play page and Settings). PS5 Pro = Series X plus the Pro detail overrides (Ray Reconstruction and Reflex Boost on NVIDIA) written to the runner's settings; leaving Pro removes the overrides still at their Pro values.
+  - For runners that keep their settings in launcher-config.json, the launcher writes series-x for PS5 Pro; the --console flag of Larp runners treats it as Series X.
 - Version **4.9.0**; TypeScript build, Vitest, i18n check, Rust tests and strict clippy pass.
 
 ## 4.8.0 — 26.12.2026

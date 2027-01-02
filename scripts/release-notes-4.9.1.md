@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/sunsetcomp/LarpX/main/release-banner-477.png" alt="LarpX Next" width="100%" />
 
-<h2 align="center">LarpX Next 4.9.1 — PS5 Pro console profile</h2>
+<h2 align="center">LarpX Next 4.9.1 — PS5 Pro fixes</h2>
 
 [![в¬‡пёЏ DOWNLOAD Windows x64](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20DOWNLOAD-Windows%20x64-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/download/v4.9.1/LarpXNext-4.9.1-win64.zip)
 [![рџ“¦ SOURCE CODE](https://img.shields.io/badge/%F0%9F%93%A6%20SOURCE-CODE-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases/download/v4.9.1/LarpXNext-Source-4.9.1.zip)
@@ -19,10 +19,12 @@
 
 ### 4.9.1 — PS5 Pro fixes
 
+LarpX Next is a launcher for launching GTA VI port runners: it starts the active runner, passes it the selected settings and shows the game log.
+
 **Fixes**
-- On non-NVIDIA GPUs choosing PS5 Pro no longer forces Ray Reconstruction off — the override is reset to the default setting, exactly like VODKA 0.9.2.
-- Ray Reconstruction is enabled for PS5 Pro only when an NVIDIA GPU is detected; Reflex Boost is set on NVIDIA as well.
-- Leaving PS5 Pro still removes only the overrides that remain at their Pro values, so your manual tweaks are kept.
+- On non-NVIDIA GPUs, choosing PS5 Pro no longer forces Ray Reconstruction off — the override is reset to its default value instead.
+- Ray Reconstruction is switched on for PS5 Pro only when an NVIDIA GPU is detected; Reflex Boost is set on NVIDIA as well.
+- Leaving PS5 Pro removes only the overrides that still match their Pro values, so manual tweaks are kept.
 
 **Stability**
 - Fixed a rare test failure (`profile_draft_roundtrip_without_runtime`) caused by two parallel tests sharing a temporary folder.
