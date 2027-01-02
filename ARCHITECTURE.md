@@ -10,6 +10,7 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 │  launcher/src/main.ts        — страницы, роутинг, состояние │
 │  launcher/src/presets.ts     — пресеты и матчинг (чистые)   │
 │  launcher/src/helpers.ts     — esc/mdLite/пути/формат       │
+│  launcher/src/servers.ts     — страница серверов AmericasM  │
 │  launcher/src/i18n.ts        — переводы RU/EN/DE/ES         │
 │  launcher/src/aiConfig.ts    — модели ИИ, лимиты (чистые)   │
 │  launcher/src/overlay.ts     — игровой оверлей              │
@@ -26,6 +27,7 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 │  tweaks.rs    — 339 твиков HKCU, бэкап и откат                │
 │  sys.rs       — GPU/CPU/RAM, процессы, оверлеи              │
 │  community.rs — общий чат (textdb.online, polling)          │
+│  servers.rs  — список серверов AmericasM, вход по ссылке    │
 │  telemetry.rs — продуктовая телеметрия, DAU/WAU/MAU, сводка │
 │  mqtt.rs      — MQTT-клиент (чат, присутствие, телеметрия)  │
 │  update.rs    — загрузка и установка обновлений             │

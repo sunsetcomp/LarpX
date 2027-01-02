@@ -9,9 +9,11 @@ import "./americas.css";
 import "./studio.css";
 import "./vodka8.css";
 import "./motion.css";
+import "./servers.css";
 import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAiProvider, paidDailyKey } from "./aiConfig";
 import { PRESET_ORDER, PRESET_MATCH_KEYS, V8_DEFAULTS, PRO_CONSOLE_EXTRA, matchPreset, presetProfile, type PresetKey } from "./presets";
 import { dedupRunners, esc, fmtBytes, hexRgba, mdLite, portInfo, sameRunnerPath, sleep } from "./helpers";
+import { SERVERS_MAX_AGE_MS, SERVERS_SITE, newServersState, renderServers, serversListHtml } from "./servers";
 
 type Any = Record<string, any>;
 
@@ -111,6 +113,7 @@ let appLogText = "";
 let updateInfo: Any = { kind: "idle", latest: "", url: "", has: false };
 let shaderLog = "";
 let busy = false;
+const serversState = newServersState();
 
 const GROUP: Record<string, string[]> = {
   "Безопасность": ["Безопасность", "Security", "Sicherheit", "Seguridad"],
@@ -514,6 +517,7 @@ function refreshOwnerNav() {
 function v8GroupFor(p: string): string {
   if (p === "settings") return "settings";
   if (p === "runners") return "runners";
+  if (p === "servers") return "servers";
   if (p === "tools" || p === "tweaks") return "tools";
   if (["chat", "uchat", "news", "stats", "logs"].includes(p)) return "community";
   return "home";
@@ -524,6 +528,7 @@ function v8MainTabs(): { id: string; page: string; label: string }[] {
     { id: "home", page: "home", label: L("ГЛАВНАЯ", "HOME", "START", "INICIO") },
     { id: "settings", page: "settings", label: L("НАСТРОЙКИ", "SETTINGS", "EINSTELLUNGEN", "AJUSTES") },
     { id: "runners", page: "runners", label: L("РАННЕРЫ", "RUNNERS", "RUNNER", "RUNNERS") },
+    { id: "servers", page: "servers", label: t("nav.servers") },
     { id: "tools", page: "tools", label: L("ИНСТРУМЕНТЫ", "TOOLS", "WERKZEUGE", "HERRAMIENTAS") },
     { id: "community", page: "uchat", label: L("СООБЩЕСТВО", "COMMUNITY", "COMMUNITY", "COMUNIDAD") },
   ];
@@ -731,6 +736,7 @@ function amIcon(name: string): string {
     headset: `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19a3 3 0 0 1-3 3h-3"/>`,
     power: `<path d="M12 3v9"/><path d="M7 6a7 7 0 1 0 10 0"/>`,
     folder: `<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`,
+    servers: `<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c-4.5 5-4.5 12 0 17 4.5-5 4.5-12 0-17z"/>`,
     gear: `<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>`,
     down: `<path d="M12 5v14"/><path d="M7 14l5 5 5-5"/>`,
     wifi: `<path d="M4 9a12 12 0 0 1 16 0"/><path d="M7 12.5a8 8 0 0 1 10 0"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/>`,
@@ -759,6 +765,7 @@ function americasShellHtml(): string {
             <button class="am-sub-item" data-am-play="larp">Larp Based</button>
             <button class="am-sub-item" data-am-play="darner">Darner</button>
           </div>
+          ${item("servers", "servers", "Servers")}
           <div class="am-sec">Library</div>
           <button class="am-item" data-am-act="saves">${amIcon("save")}<span>Save</span></button>
           <button class="am-item" data-am-act="mods">${amIcon("mods")}<span>Mods</span></button>
@@ -802,7 +809,7 @@ function americasShellHtml(): string {
 
 function amPageTitle(): string {
   if (page === "play") return amFamily === "darner" ? "Darner" : "Larp Based";
-  const map: Record<string, string> = { home: "Home", runners: "Runtime", settings: "Settings", tools: "Port Status", tweaks: "Tweaks", chat: "AI Chat", uchat: "General Chat", news: "Release Notes", stats: "Statistics", logs: "Logs" };
+  const map: Record<string, string> = { home: "Home", runners: "Runtime", servers: "Servers", settings: "Settings", tools: "Port Status", tweaks: "Tweaks", chat: "AI Chat", uchat: "General Chat", news: "Release Notes", stats: "Statistics", logs: "Logs" };
   return map[page] || "Home";
 }
 
@@ -1133,6 +1140,8 @@ async function preload(p: string) {
       await loadSetups();
     } else if (p === "play") {
       await refreshRunners(false);
+    } else if (p === "servers") {
+      if (Date.now() - serversState.at > SERVERS_MAX_AGE_MS) loadServers();
     } else if (p === "stats") {
       const jobs: Promise<any>[] = [];
       if (!statsData || !statsData.ok) jobs.push(loadStats());
@@ -1285,6 +1294,7 @@ function paint(animate = true) {
     case "home": html = renderHome(); break;
     case "play": html = renderPlayAmericas(); break;
     case "runners": html = renderRunners(); break;
+    case "servers": html = renderServers(serversState); break;
     case "settings": html = renderSettings(); break;
     case "tools": html = renderTools(); break;
     case "tweaks": html = renderTweaks(); break;
@@ -1309,6 +1319,7 @@ function bindPage() {
   if (page === "home") bindHome();
   else if (page === "play") bindPlayAmericas();
   else if (page === "runners") bindRunners();
+  else if (page === "servers") bindServers();
   else if (page === "settings") bindSettings();
   else if (page === "tools") bindTools();
   else if (page === "tweaks") bindTweaks();
@@ -2055,6 +2066,51 @@ function bindRunners() {
       if (b.dataset.use) await setRuntimeFromCard(b.dataset.use);
       paint(false);
     });
+  });
+}
+
+// ---------- SERVERS (AmericasM) ----------
+function repaintServers() {
+  if (page !== "servers") return;
+  const typing = document.activeElement?.id === "svSearch";
+  paint(false);
+  if (typing) { const s = $("#svSearch") as HTMLInputElement | null; s?.focus(); s?.setSelectionRange(s.value.length, s.value.length); }
+}
+async function loadServers() {
+  if (serversState.loading) return;
+  serversState.loading = true;
+  repaintServers();
+  try {
+    const r = await invite("servers_list");
+    serversState.installed = !!r.installed;
+    serversState.error = r.ok ? "" : String(r.error || "error");
+    if (r.ok) { serversState.list = r.servers || []; serversState.at = Date.now(); }
+  } catch (e) {
+    serversState.error = String(e);
+  }
+  serversState.loading = false;
+  repaintServers();
+}
+
+function bindServers() {
+  const search = $("#svSearch") as HTMLInputElement | null;
+  const list = $("#svList");
+  search?.addEventListener("input", () => {
+    serversState.query = search.value;
+    if (list) list.innerHTML = serversListHtml(serversState);
+  });
+  $("#svRefresh")?.addEventListener("click", () => { playCue("click"); loadServers(); });
+  $("#svGet")?.addEventListener("click", () => openUrl(SERVERS_SITE));
+  list?.addEventListener("click", async (e: MouseEvent) => {
+    const b = (e.target as HTMLElement).closest("[data-sv-join]") as HTMLElement | null;
+    const s = b && serversState.list.find((x) => x.id === b.dataset.svJoin);
+    if (!s) return;
+    if (running) { toast(t("sv.stop_first"), "warn"); playCue("warn"); return; }
+    const r = await invite("servers_join", { id: s.id }).catch(() => ({ ok: false }) as Any);
+    if (r.ok) { toast(t("sv.opening", { n: s.name }), "ok"); playCue("start"); return; }
+    toast(t(r.installed === false ? "sv.need" : "sv.open_failed"), "error");
+    playCue("error");
+    if (r.installed === false) { serversState.installed = false; repaintServers(); }
   });
 }
 
